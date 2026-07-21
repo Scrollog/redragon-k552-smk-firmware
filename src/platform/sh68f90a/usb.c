@@ -36,7 +36,12 @@ typedef enum {
     USB_EP0_STATE_RECV_STATUS = 0x02,
     USB_EP0_STATE_LED         = 0x04,
     USB_EP0_STATE_ISP         = 0x05,
+    USB_EP0_STATE_RGB         = 0x06,
 } usb_ep0_state_t;
+
+extern __xdata uint8_t rgb_rx_buf[];
+extern volatile uint8_t host_rgb_pending;
+static uint16_t rgb_rx_offset;
 
 const uint8_t hid_report_desc_keyboard[] = {
     // clang-format off
@@ -98,6 +103,19 @@ const uint8_t hid_report_desc_extra[] = {
         HID_RI_LOGICAL_MAXIMUM(16, 0x00ff),
         HID_RI_REPORT_SIZE(8, 8),
         HID_RI_REPORT_COUNT(8, 5),
+        HID_RI_FEATURE(8, HID_IOF_DATA | HID_IOF_VARIABLE | HID_IOF_ABSOLUTE),
+    HID_RI_END_COLLECTION(0),
+
+    HID_RI_USAGE_PAGE(16, 0xff00),        // Vendor
+    HID_RI_USAGE(8, 0x02),                // RGB Control
+    HID_RI_COLLECTION(8, 0x01),           // Application
+        HID_RI_REPORT_ID(8, REPORT_ID_RGB),
+        HID_RI_USAGE_MINIMUM(8, 0x01),
+        HID_RI_USAGE_MAXIMUM(8, 0x02),
+        HID_RI_LOGICAL_MINIMUM(8, 0x00),
+        HID_RI_LOGICAL_MAXIMUM(8, 0xff),
+        HID_RI_REPORT_SIZE(8, 8),
+        HID_RI_REPORT_COUNT(16, RGB_REPORT_SIZE),
         HID_RI_FEATURE(8, HID_IOF_DATA | HID_IOF_VARIABLE | HID_IOF_ABSOLUTE),
     HID_RI_END_COLLECTION(0),
 
@@ -985,6 +1003,10 @@ static void usb_hid_set_report_handler(__xdata struct usb_req_setup *req)
             if ((req->wValue & 0xff) == REPORT_ID_ISP) {
                 usb_ep0_state = USB_EP0_STATE_ISP;
                 SET_EP0_OUT_RDY;
+            } else if ((req->wValue & 0xff) == REPORT_ID_RGB) {
+                usb_ep0_state = USB_EP0_STATE_RGB;
+                rgb_rx_offset = 0;
+                SET_EP0_OUT_RDY;
             }
 
             break;
@@ -1050,6 +1072,26 @@ void usb_ep0_out_irq()
 
         if (EP0_OUT_BUF[0] == 0x05 && EP0_OUT_BUF[1] == 0x75) {
             isp_jump();
+        }
+    } else if (usb_ep0_state == USB_EP0_STATE_RGB) {
+        uint8_t pkt_len = EP0_BUF_SIZE;
+        uint16_t remaining = RGB_REPORT_SIZE - rgb_rx_offset;
+
+        if (pkt_len > remaining) {
+            pkt_len = remaining;
+        }
+
+        memcpy(&rgb_rx_buf[rgb_rx_offset], EP0_OUT_BUF, pkt_len);
+        rgb_rx_offset += pkt_len;
+
+        if (rgb_rx_offset >= RGB_REPORT_SIZE) {
+            usb_ep0_state = 0;
+            host_rgb_pending = 1;
+            CLEAR_EP0_CNT;
+            SET_EP0_IN_RDY;
+        } else {
+            CLEAR_EP0_CNT;
+            SET_EP0_OUT_RDY;
         }
     } else {
         usb_ep0_state = 0;

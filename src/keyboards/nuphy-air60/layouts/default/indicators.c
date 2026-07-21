@@ -84,6 +84,12 @@ static __xdata uint8_t ul_phase;
 static __xdata uint8_t regen_row;
 static __xdata uint8_t regen_col;
 
+#include "report.h"
+
+__xdata uint8_t rgb_rx_buf[RGB_REPORT_SIZE];
+volatile uint8_t host_rgb_pending = 0;
+__xdata volatile uint8_t host_rgb_active = 0;
+
 void        indicators_pwm_enable();
 void        indicators_pwm_disable();
 static void apply_defaults();
@@ -281,6 +287,13 @@ bool indicators_update_step(keyboard_state_t *keyboard, uint8_t current_step)
     keyboard;
     current_step;
 
+    if (host_rgb_pending) {
+        memcpy(led_fb, rgb_rx_buf, LED_ROWS * 3 * LED_COLS);
+        memcpy(led_ul_fb, rgb_rx_buf + (LED_ROWS * 3 * LED_COLS), 3 * LED_COLS);
+        host_rgb_pending = 0;
+        host_rgb_active = 1;
+    }
+
     // Regenerate one LED of the framebuffer per ISR (cheap), spreading the rainbow
     // computation over many interrupts instead of one expensive burst.
     led_regen_one();
@@ -317,6 +330,10 @@ void indicators_post_update()
 
 static void led_regen_one()
 {
+    if (host_rgb_active) {
+        return;
+    }
+
     if (regen_row < LED_ROWS) {
         // -------- MAIN backlight cell --------
         if (user_settings.led_effect == FX_SOLID) {

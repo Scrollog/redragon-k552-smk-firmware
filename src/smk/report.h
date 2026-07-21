@@ -19,10 +19,15 @@ enum report_id {
     REPORT_ID_KEYBOARD = 3,
     REPORT_ID_SYSTEM   = 1,
     REPORT_ID_CONSUMER = 2,
+    REPORT_ID_RGB      = 8,
     REPORT_ID_ISP      = 5,
     REPORT_ID_NKRO     = 6,
     REPORT_ID_CONSOLE  = 7,
 };
+
+#define RGB_REPORT_LED_COUNT 96
+#define RGB_REPORT_SIZE     (RGB_REPORT_LED_COUNT * 3)
+
 
 /*
  * keyboard report is 8-byte array retains state of 8 modifiers and 6 keys.
