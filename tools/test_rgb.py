@@ -75,7 +75,7 @@ kernel32.CreateFileW.restype = ctypes.c_void_p
 kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
 kernel32.CloseHandle.restype = wt.BOOL
 
-def find_keyboard_rgb_node(target_vid=0x05AC, target_pid=0x024F):
+def find_keyboard_rgb_node(target_vid=0x1209, target_pid=0x5552):
     hid_guid = GUID()
     hid.HidD_GetHidGuid(ctypes.byref(hid_guid))
 

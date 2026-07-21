@@ -301,7 +301,7 @@ bool indicators_update_step(keyboard_state_t *keyboard, uint8_t current_step)
     // Main rows scan only when the main effect is on. The UL row always scans so the
     // left-side status indicator stays visible regardless of UL effect.
     if (led_row < LED_ROWS) {
-        if (user_settings.led_effect < FX_OFF) {
+        if (user_settings.led_effect < FX_OFF || host_rgb_active) {
             led_enable_sink();
             led_set_columns();
         }
