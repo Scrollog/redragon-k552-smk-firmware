@@ -25,7 +25,7 @@ enum report_id {
     REPORT_ID_CONSOLE  = 7,
 };
 
-#define RGB_REPORT_LED_COUNT 96
+#define RGB_REPORT_LED_COUNT 102
 #define RGB_REPORT_SIZE     (RGB_REPORT_LED_COUNT * 3)
 
 

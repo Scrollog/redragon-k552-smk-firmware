@@ -1074,14 +1074,21 @@ void usb_ep0_out_irq()
             isp_jump();
         }
     } else if (usb_ep0_state == USB_EP0_STATE_RGB) {
+        uint8_t src_offset = 0;
         uint8_t pkt_len = EP0_BUF_SIZE;
+
+        if (rgb_rx_offset == 0) {
+            src_offset = 1;
+            pkt_len -= 1;
+        }
+
         uint16_t remaining = RGB_REPORT_SIZE - rgb_rx_offset;
 
         if (pkt_len > remaining) {
             pkt_len = remaining;
         }
 
-        memcpy(&rgb_rx_buf[rgb_rx_offset], EP0_OUT_BUF, pkt_len);
+        memcpy(&rgb_rx_buf[rgb_rx_offset], &EP0_OUT_BUF[src_offset], pkt_len);
         rgb_rx_offset += pkt_len;
 
         if (rgb_rx_offset >= RGB_REPORT_SIZE) {

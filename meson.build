@@ -22,6 +22,7 @@ parts = [
     ['example', 'sh68f90a', ['default'], {}],
     ['nuphy-air60', 'sh68f90a', ['default'], { 'vendor_id': '0x1209', 'product_id': '0x5552', 'wireless': 'bk3632', 'led_rows': '5', 'led_cols': '16', 'led_cx2': '13', 'led_cy2': '4' }],
     ['eyooso-z11', 'sh68f90a', ['default'], { 'vendor_id': '0x258a', 'product_id': '0x002a', 'led_rows': '5', 'led_cols': '14', 'led_cx2': '13', 'led_cy2': '4' }],
+    ['redragon-k552', 'sh68f90a', ['default'], { 'vendor_id': '0x1209', 'product_id': '0x5552', 'wireless': 'bk3632', 'led_rows': '6', 'led_cols': '17', 'led_cx2': '16', 'led_cy2': '5' }],
 ]
 
 # SMK
