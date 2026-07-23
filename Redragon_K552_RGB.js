@@ -86,13 +86,12 @@ function sendColors(overrideColor) {
 
 function sendReport(data) {
     const report = [0x08].concat(data);
-    const hasSFR = typeof device.send_feature_report === "function";
-    const hasSFR2 = typeof device.sendFeatureReport === "function";
-    const hasSR = typeof device.send_report === "function";
 
-    if (hasSFR) { device.send_feature_report(report, report.length); }
-    else if (hasSFR2) { device.sendFeatureReport(report, report.length); }
-    else if (hasSR) { device.send_report(report, report.length); }
+    if (typeof device.write === "function") {
+        device.write(report, report.length);
+    } else {
+        device.log("ERRO: SignalRGB não disponibiliza write() para este dispositivo!");
+    }
 }
 
 function hexToRgb(hex) {
