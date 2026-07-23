@@ -1,5 +1,16 @@
 #include "kbdef.h"
 #include "user_matrix.h"
+#include "delay.h"
+
+// As colunas da matriz sao os MESMOS pinos fisicos das colunas de LED (ex.:
+// PWM00 -> P3.0 == KB_C8). Quando o SignalRGB dirige os LEDs, o PWM fica ativo
+// nessas linhas e, ao trocar para o strobe da matriz, a linha (carregada pela
+// fiacao dos LEDs) precisa de tempo para assentar antes da leitura. Sem esse
+// atraso a linha ainda nao estabilizou -> leituras erradas -> tecla presa e
+// caractere fantasma ao digitar rapido com efeitos do host rodando.
+// O atraso e independente do brilho (a capacitancia da linha nao muda), o que
+// bate com o problema persistir mesmo em 10% de brilho.
+#define MATRIX_SETTLE_US 250 // TESTE: valor grande para verificar se timing de isolamento importa
 
 void user_matrix_pre_scan(uint8_t col)
 {
@@ -79,6 +90,9 @@ void user_matrix_pre_scan(uint8_t col)
             KB_C16 = 0;
             break;
     }
+
+    // deixa a linha da coluna assentar antes da leitura (ver nota no topo)
+    delay_us(MATRIX_SETTLE_US);
 }
 
 uint8_t user_matrix_scan_col(uint8_t col)

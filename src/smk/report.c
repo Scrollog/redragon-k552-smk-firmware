@@ -19,53 +19,50 @@ __xdata report_nkro_t last_nkro_report;
 
 uint8_t biton(uint8_t bits);
 
-void send_6kro_report();
-#ifdef NKRO_ENABLE
-void send_nkro_report();
-#endif
-
 /** \brief Send keyboard report
  *
  */
-void send_keyboard_report()
+// Constroi o report do estado atual e o envia APENAS se o endpoint IN estiver
+// livre. Se estiver ocupado, nao envia nem marca como enviado (last_*) -> o
+// report_task, chamado a cada iteracao do loop principal, tenta de novo assim
+// que o endpoint liberar. Isso substitui o antigo busy-wait que sobrescrevia um
+// report em voo (corrompendo o SIE e travando o teclado por segundos ao digitar
+// rapido com o SignalRGB ativo).
+void report_task()
 {
 #ifdef NKRO_ENABLE
     if (usb_device_state_get_protocol() == USB_PROTOCOL_REPORT && keymap_config.nkro) {
-        send_nkro_report();
-    } else {
-        send_6kro_report();
-    }
-#else
-    send_6kro_report();
-#endif
-}
+        nkro_report.report_id = REPORT_ID_NKRO;
+        nkro_report.mods      = real_mods;
+        nkro_report.mods |= weak_mods;
 
-void send_6kro_report()
-{
+        if (memcmp(&nkro_report, &last_nkro_report, sizeof(report_nkro_t)) != 0) {
+            if (!usb_nkro_in_busy()) {
+                memcpy(&last_nkro_report, &nkro_report, sizeof(report_nkro_t));
+                host_nkro_send(&nkro_report);
+            }
+        }
+        return;
+    }
+#endif
+
     keyboard_report.mods = real_mods;
     keyboard_report.mods |= weak_mods;
 
-    /* Only send the report if there are changes to propagate to the host. */
     if (memcmp(&keyboard_report, &last_report, sizeof(report_keyboard_t)) != 0) {
-        memcpy(&last_report, &keyboard_report, sizeof(report_keyboard_t));
-        host_keyboard_send(&keyboard_report);
+        if (!usb_keyboard_in_busy()) {
+            memcpy(&last_report, &keyboard_report, sizeof(report_keyboard_t));
+            host_keyboard_send(&keyboard_report);
+        }
     }
 }
 
-#ifdef NKRO_ENABLE
-void send_nkro_report()
+void send_keyboard_report()
 {
-    nkro_report.report_id = REPORT_ID_NKRO; // TODO: set this more permanently
-    nkro_report.mods      = real_mods;
-    nkro_report.mods |= weak_mods;
-
-    /* Only send the report if there are changes to propagate to the host. */
-    if (memcmp(&nkro_report, &last_nkro_report, sizeof(report_nkro_t)) != 0) {
-        memcpy(&last_nkro_report, &nkro_report, sizeof(report_nkro_t));
-        host_nkro_send(&nkro_report);
-    }
+    // tentativa imediata; se o endpoint estiver ocupado, o report_task no loop
+    // principal reenvia quando liberar
+    report_task();
 }
-#endif
 
 /** \brief has_anykey
  *

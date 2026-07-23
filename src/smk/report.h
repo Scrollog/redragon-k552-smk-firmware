@@ -73,6 +73,7 @@ extern __xdata report_keyboard_t keyboard_report;
 extern __xdata report_nkro_t     nkro_report;
 
 void send_keyboard_report();
+void report_task();
 
 void add_key_to_report(report_keyboard_t *keyboard_report, uint8_t key);
 void del_key_from_report(report_keyboard_t *keyboard_report, uint8_t key);

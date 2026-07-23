@@ -7,6 +7,7 @@
 #include "usb.h"
 #include "debug.h"
 #include "matrix.h"
+#include "report.h"
 #include "utils.h"
 #include "keyboard.h"
 #include "user_init.h"
@@ -37,14 +38,26 @@ void init()
     keyboard_init();
     usb_init();
 
-    // usb interupt priority - 3
-    IPH1 |= (1 << 6);
-    IPL1 |= (1 << 6);
+    // Interrupt priorities (IEN1/IPH1/IPL1 bit layout: bit0=USB, bit1=PWM0, bit6=UART).
+    // Priority value = (IPH<<1)|IPL, 0=lowest..3=highest.
+    //
+    // PWM0 drives the matrix scan AND the LED refresh (pwm_interrupt_handler ->
+    // matrix_scan_step). It MUST outrank USB, otherwise a flood of RGB frames from
+    // the host (e.g. SignalRGB) monopolises the USB ISR and starves the scan,
+    // freezing input and the LED effect for seconds at a time.
+
+    // PWM0 (bit1) -> priority 3 (highest)
+    IPH1 |= (1 << 1);
+    IPL1 |= (1 << 1);
+
+    // USB (bit0) -> priority 2
+    IPH1 |= (1 << 0);
+    IPL1 &= ~(1 << 0);
 
 #if DEBUG == 1
-    // uart interupt priority - 2
-    IPH1 |= (1 << 6);
-    IPL1 |= (0 << 6);
+    // UART (bit6) -> priority 1 (debug console, keep below USB)
+    IPH1 &= ~(1 << 6);
+    IPL1 |= (1 << 6);
 #endif
 
     EA = 1; // enable interrupts
@@ -82,6 +95,13 @@ void main()
         kb_update();
 
         matrix_task();
+
+        // reenvia o report do teclado se ficou pendente (endpoint IN estava
+        // ocupado no momento do evento) assim que o endpoint liberar
+        report_task();
+
+        // desempacota frames RGB do host fora da ISR do scan da matriz
+        indicators_task();
 
 #if DEBUG == 1
         stack_task();

@@ -245,29 +245,40 @@ void indicators_pre_update()
     indicators_pwm_disable();
 }
 
+// Desempacota o frame recebido do host (SignalRGB) do buffer de recepcao para
+// o framebuffer dos LEDs. E uma operacao pesada (102 iteracoes em __xdata), por
+// isso roda no loop principal e NAO dentro da ISR do PWM/scan da matriz --
+// executa-la na interrupcao travava o scan e fazia as teclas "engancharem"
+// ao digitar rapido enquanto efeitos do host estavam rodando.
+void indicators_task()
+{
+    __xdata uint8_t *src;
+    __xdata uint8_t r;
+    __xdata uint8_t c;
+    __xdata uint16_t offset;
+
+    if (!host_rgb_pending) {
+        return;
+    }
+
+    src    = rgb_rx_buf;
+    offset = 0;
+    for (r = 0; r < LED_ROWS; r++) {
+        for (c = 0; c < LED_COLS; c++) {
+            led_fb[r][1][c] = src[offset + c];                   // Green
+            led_fb[r][0][c] = src[offset + LED_COLS + c];        // Red
+            led_fb[r][2][c] = src[offset + (LED_COLS * 2) + c];  // Blue
+        }
+        offset += (LED_COLS * 3);
+    }
+    host_rgb_active  = 1;
+    host_rgb_pending = 0;
+}
+
 bool indicators_update_step(keyboard_state_t *keyboard, uint8_t current_step)
 {
     keyboard;
     current_step;
-
-    if (host_rgb_pending) {
-        static __xdata uint8_t *src;
-        static __xdata uint8_t r;
-        static __xdata uint8_t c;
-        static __xdata uint16_t offset;
-        src = rgb_rx_buf;
-        offset = 0;
-        for (r = 0; r < LED_ROWS; r++) {
-            for (c = 0; c < LED_COLS; c++) {
-                led_fb[r][1][c] = src[offset + c];                   // Green
-                led_fb[r][0][c] = src[offset + LED_COLS + c];        // Red
-                led_fb[r][2][c] = src[offset + (LED_COLS * 2) + c];  // Blue
-            }
-            offset += (LED_COLS * 3);
-        }
-        host_rgb_pending = 0;
-        host_rgb_active = 1;
-    }
 
     led_regen_one();
 

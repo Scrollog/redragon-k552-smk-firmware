@@ -116,7 +116,7 @@ const uint8_t hid_report_desc_extra[] = {
         HID_RI_LOGICAL_MAXIMUM(8, 0xff),
         HID_RI_REPORT_SIZE(8, 8),
         HID_RI_REPORT_COUNT(16, RGB_REPORT_SIZE),
-        HID_RI_FEATURE(8, HID_IOF_DATA | HID_IOF_VARIABLE | HID_IOF_ABSOLUTE),
+        HID_RI_OUTPUT(8, HID_IOF_DATA | HID_IOF_VARIABLE | HID_IOF_ABSOLUTE),
     HID_RI_END_COLLECTION(0),
 
 #if DEBUG == 1
@@ -173,7 +173,7 @@ usb_desc_device_c usb_desc_device = {
     .bMaxPacketSize0    = 8,
     .idVendor           = USB_VID,
     .idProduct          = USB_PID,
-    .bcdDevice          = 0x0000,
+    .bcdDevice          = 0x0003,
     .iManufacturer      = USB_STRING_MANUFACTURER,
     .iProduct           = USB_STRING_PRODUCT,
     .iSerialNumber      = USB_STRING_SERIAL_NUMBER,
@@ -216,7 +216,7 @@ usb_desc_interface_c usb_desc_interface_extra = {
     .bDescriptorType    = USB_DESC_INTERFACE,
     .bInterfaceNumber   = 1,
     .bAlternateSetting  = 0,
-    .bNumEndpoints      = 1,
+    .bNumEndpoints      = 2, // EP2 IN and EP2 OUT
     .bInterfaceClass    = USB_IFACE_CLASS_HID,
     .bInterfaceSubClass = USB_IFACE_SUBCLASS_NONE,
     .bInterfaceProtocol = USB_IFACE_PROTOCOL_BOOT,
@@ -242,6 +242,15 @@ usb_desc_endpoint_c usb_desc_endpoint_extra = {
     .bInterval        = 1,  // 1ms
 };
 
+usb_desc_endpoint_c usb_desc_endpoint_extra_out = {
+    .bLength          = sizeof(struct usb_desc_endpoint),
+    .bDescriptorType  = USB_DESC_ENDPOINT,
+    .bEndpointAddress = 2 | USB_DIR_OUT,
+    .bmAttributes     = USB_XFER_INTERRUPT,
+    .wMaxPacketSize   = 64, // 64 bytes
+    .bInterval        = 16, // 16ms = ~60 FPS (Hardware Rate Limit)
+};
+
 usb_configuration_c usb_config = {
     {
         .bLength             = sizeof(struct usb_desc_configuration),
@@ -259,6 +268,7 @@ usb_configuration_c usb_config = {
         {.interface = &usb_desc_interface_extra},
         {.hid = &usb_desc_hid_extra},
         {.endpoint = &usb_desc_endpoint_extra},
+        {.endpoint = &usb_desc_endpoint_extra_out},
         {0},
     },
 };
@@ -291,6 +301,7 @@ usb_descriptor_set_c usb_descriptor_set = {
 static void usb_setup_irq();
 static void usb_ep0_out_irq();
 static void usb_ep0_in_irq();
+static void usb_ep2_out_irq();
 
 // buffer utils
 static void setup_ep0_in_xfer(uint8_t *src, uint16_t len);
@@ -358,17 +369,32 @@ void usb_init()
 
     USBADDR = 0;
     USBIE1  = (_OVERIE | _SETUPIE | _SOFIA | _RESMIE | _SUSPIE | _PBRSTIE);
-    USBIE2  = (_OEP0IE | _IEP0IE);
+    USBIE2  = (_OEP0IE | _IEP0IE | _OEP2IE);
     USBCON  = (_ENUSB | _SW1CON);
     IEN1 |= _EUSB;
 }
 
+// True enquanto o report anterior no endpoint IN ainda nao foi coletado pelo host.
+// A camada de report so arma um novo report quando o endpoint esta livre; rearmar
+// por cima de um report em voo corrompe o estado/data-toggle do SIE e faz o host
+// travar o pipe por segundos (sintoma: teclado congela ao digitar rapido com o
+// SignalRGB inundando o EP0 e atrasando o polling do EP1/EP2).
+bool usb_keyboard_in_busy()
+{
+    return (EP1CON & _IEP1RDY) != 0;
+}
+
+bool usb_nkro_in_busy()
+{
+    return (EP2CON & _IEP2RDY) != 0;
+}
+
 void usb_send_report(__xdata report_keyboard_t *report)
 {
-    uint8_t timeout = 0;
-    while (timeout < 255 && EP1CON & _IEP1RDY) {
-        delay_us(40);
-        timeout++;
+    // ainda ocupado -> NAO sobrescreve (evita corromper o SIE); sera reenviado
+    // pelo report_task no loop principal quando o endpoint liberar
+    if (EP1CON & _IEP1RDY) {
+        return;
     }
 
     set_ep1_in_buffer(report->raw, KEYBOARD_REPORT_SIZE);
@@ -379,10 +405,8 @@ void usb_send_report(__xdata report_keyboard_t *report)
 
 void usb_send_nkro(__xdata report_nkro_t *report)
 {
-    uint8_t timeout = 0;
-    while (timeout < 255 && EP2CON & _IEP2RDY) {
-        delay_us(40);
-        timeout++;
+    if (EP2CON & _IEP2RDY) {
+        return;
     }
 
     set_ep2_in_buffer(report->raw, NKRO_REPORT_SIZE);
@@ -393,10 +417,8 @@ void usb_send_nkro(__xdata report_nkro_t *report)
 
 void usb_send_extra(__xdata report_extra_t *report)
 {
-    uint8_t timeout = 0;
-    while (timeout < 255 && EP2CON & _IEP2RDY) {
-        delay_us(40);
-        timeout++;
+    if (EP2CON & _IEP2RDY) {
+        return;
     }
 
     set_ep2_in_buffer(report->raw, EXTRA_REPORT_SIZE);
@@ -633,6 +655,7 @@ void usb_interrupt_handler() __interrupt(_INT_USB)
     } else if (temp_usbif2 != 0x00) {
         if (temp_usbif2 & _OEP2IF) {
             USBIF2 &= ~_OEP2IF;
+            usb_ep2_out_irq();
             SET_EP2_OUT_RDY;
         } else if (temp_usbif2 & _OEP1IF) {
             USBIF2 &= ~_OEP1IF;
@@ -753,6 +776,7 @@ static void usb_set_configuration_handler(__xdata struct usb_req_setup *req)
 
             if (active_configuration != 0) {
                 usb_device_state = USB_DEVICE_STATE_CONFIGURED;
+                SET_EP2_OUT_RDY; // ARM EP2 OUT buffer to receive data from host
             } else {
                 usb_device_state = USB_DEVICE_STATE_ADDRESSED;
             }
@@ -1058,6 +1082,48 @@ static void usb_hid_get_protocol_handler(__xdata struct usb_req_setup *req)
     SET_EP0_IN_RDY;
 }
 
+static void usb_ep2_out_irq()
+{
+    // OEP2CNT contains the number of bytes received (lowest 7 bits)
+    uint8_t pkt_len = OEP2CNT & 0x7F;
+
+    if (pkt_len == 0) {
+        return;
+    }
+
+    uint16_t remaining = RGB_REPORT_SIZE - rgb_rx_offset;
+
+    // Report ID should be 0x08 if it's sent as an Output Report.
+    // Wait, the first byte of Output Report payload IS the Report ID, or does the driver strip it?
+    // Usually Windows strips the Report ID if multiple reports are present, but wait,
+    // HidD_SetOutputReport prepends the Report ID.
+    // Over Interrupt OUT, the first byte is usually the Report ID.
+    uint8_t src_offset = 0;
+    
+    // If we are at the start of a frame, check if the first byte is our RGB Report ID (0x08)
+    if (rgb_rx_offset == 0) {
+        if (EP2_OUT_BUF[0] == REPORT_ID_RGB) {
+            src_offset = 1;
+            pkt_len -= 1;
+        } else {
+            // Not an RGB report, ignore it (maybe another output report?)
+            return;
+        }
+    }
+
+    if (pkt_len > remaining) {
+        pkt_len = remaining;
+    }
+
+    memcpy(&rgb_rx_buf[rgb_rx_offset], &EP2_OUT_BUF[src_offset], pkt_len);
+    rgb_rx_offset += pkt_len;
+
+    if (rgb_rx_offset >= RGB_REPORT_SIZE) {
+        host_rgb_pending = 1;
+        rgb_rx_offset = 0;
+    }
+}
+
 void usb_ep0_out_irq()
 {
     if (usb_ep0_state == USB_EP0_STATE_LED) {
@@ -1072,33 +1138,6 @@ void usb_ep0_out_irq()
 
         if (EP0_OUT_BUF[0] == 0x05 && EP0_OUT_BUF[1] == 0x75) {
             isp_jump();
-        }
-    } else if (usb_ep0_state == USB_EP0_STATE_RGB) {
-        uint8_t src_offset = 0;
-        uint8_t pkt_len = EP0_BUF_SIZE;
-
-        if (rgb_rx_offset == 0) {
-            src_offset = 1;
-            pkt_len -= 1;
-        }
-
-        uint16_t remaining = RGB_REPORT_SIZE - rgb_rx_offset;
-
-        if (pkt_len > remaining) {
-            pkt_len = remaining;
-        }
-
-        memcpy(&rgb_rx_buf[rgb_rx_offset], &EP0_OUT_BUF[src_offset], pkt_len);
-        rgb_rx_offset += pkt_len;
-
-        if (rgb_rx_offset >= RGB_REPORT_SIZE) {
-            usb_ep0_state = 0;
-            host_rgb_pending = 1;
-            CLEAR_EP0_CNT;
-            SET_EP0_IN_RDY;
-        } else {
-            CLEAR_EP0_CNT;
-            SET_EP0_OUT_RDY;
         }
     } else {
         usb_ep0_state = 0;

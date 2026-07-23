@@ -21,6 +21,17 @@ volatile __xdata matrix_col_t matrix[MATRIX_COLS];
 __xdata matrix_col_t          matrix_previous[MATRIX_COLS];
 volatile bool                 matrix_updated;
 
+// Debounce: quantos scans completos consecutivos uma coluna precisa manter a
+// mesma leitura antes de aceitarmos a mudanca. Antes NAO havia debounce algum,
+// entao qualquer glitch eletrico (ex.: acoplamento do acionamento dos LEDs nas
+// linhas da matriz, que compartilham as colunas com os LEDs) virava tecla
+// fantasma na hora -- \ e 9 aparecendo sozinhos, teclas presas. Exigir
+// estabilidade rejeita esses transitorios. Cada scan completo ~3ms => ~12ms.
+#define MATRIX_DEBOUNCE 4
+
+__xdata matrix_col_t matrix_raw_last[MATRIX_COLS];
+__xdata uint8_t      matrix_db_count[MATRIX_COLS];
+
 uint8_t action_layer;
 
 void matrix_init()
@@ -32,6 +43,8 @@ void matrix_init()
     for (int i = 0; i < MATRIX_COLS; i++) {
         matrix[i]          = 0;
         matrix_previous[i] = 0;
+        matrix_raw_last[i] = 0;
+        matrix_db_count[i] = 0;
     }
 }
 
@@ -128,35 +141,43 @@ uint8_t matrix_task()
 
     __xdata bool matrix_changed = false;
 
-    for (uint8_t col = 0; col < MATRIX_COLS && !matrix_changed; col++) {
-        matrix_changed |= matrix_previous[col] ^ matrix_get_col(col);
-    }
-
-    // short-circuit the complete matrix processing if it is not necessary
-    if (!matrix_changed) {
-        matrix_updated = false;
-        return matrix_changed;
-    }
-
     for (uint8_t col = 0; col < MATRIX_COLS; col++) {
-        __xdata const matrix_col_t current_col = matrix_get_col(col);
-        __xdata const matrix_col_t col_changes = current_col ^ matrix_previous[col];
+        __xdata const matrix_col_t raw = matrix_get_col(col);
+
+        // Debounce: se a leitura crua mudou em relacao ao scan anterior,
+        // reinicia o contador e espera estabilizar antes de aceitar. Glitches
+        // transitorios (acoplamento dos LEDs) nao sobrevivem a esse filtro.
+        if (raw != matrix_raw_last[col]) {
+            matrix_raw_last[col] = raw;
+            matrix_db_count[col] = 0;
+            continue;
+        }
+
+        if (matrix_db_count[col] < MATRIX_DEBOUNCE) {
+            matrix_db_count[col]++;
+            continue;
+        }
+
+        // leitura estavel: propaga qualquer diferenca para o estado reportado
+        __xdata const matrix_col_t col_changes = raw ^ matrix_previous[col];
 
         if (!col_changes) {
             continue;
         }
 
+        matrix_changed = true;
+
         __xdata matrix_col_t row_mask = 1;
 
         for (uint8_t row = 0; row < MATRIX_ROWS; row++, row_mask <<= 1) {
             if (col_changes & row_mask) {
-                __xdata const bool key_pressed = current_col & row_mask;
+                __xdata const bool key_pressed = raw & row_mask;
 
                 process_key_state(row, col, key_pressed);
             }
         }
 
-        matrix_previous[col] = current_col;
+        matrix_previous[col] = raw;
     }
 
     matrix_updated = false;
