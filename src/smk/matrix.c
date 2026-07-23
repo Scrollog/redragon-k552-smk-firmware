@@ -8,6 +8,7 @@
 #include "user_matrix.h"
 #include "kbdef.h"
 #include "host.h"
+#include "delay.h"
 #include <stdlib.h>
 #include <stdbool.h>
 
@@ -170,6 +171,10 @@ void matrix_scan_step()
     // ignore until updated matrix has been read/flushed
     if (!matrix_updated) {
         user_matrix_pre_scan(current_step);
+
+        // Wait for the matrix column voltage to settle before reading rows.
+        // This prevents column bleeding (ghosting) that causes false key presses.
+        delay_us(30);
 
         uint8_t column_state = user_matrix_scan_col(current_step);
 
