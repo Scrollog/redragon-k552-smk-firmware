@@ -83,14 +83,17 @@ void user_matrix_pre_scan(uint8_t col)
 
 uint8_t user_matrix_scan_col(uint8_t col)
 {
-    col;
+    (void)col;
     // grab key for the column state
-    // P7_1 - R0
-    // P7_2 - R1
-    // P7_3 - R2
-    // P5_3 - R3
-    // P5_4 - R4
-    return (((P7 >> 1) & 0x07) | (P5 & 0x18)) | 0xe0;
+    // P7_0 - R0 (F-keys)
+    // P7_1 - R1 (Numbers)
+    // P7_2 - R2 (QWERTY)
+    // P7_3 - R3 (ASDF)
+    // P5_3 - R4 (ZXCV)
+    // P5_4 - R5 (Spacebar)
+    // 
+    // Bits 6 and 7 are unused and set to 1
+    return (P7 & 0x0F) | ((P5 & 0x18) << 1) | 0xC0;
 }
 
 void user_matrix_post_scan()

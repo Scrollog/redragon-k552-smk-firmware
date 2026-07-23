@@ -7,20 +7,20 @@
 #define MATRIX_COLS 17
 
 // Row Pin Bits
-#define KB_R0_P7_1 _P7_1
-#define KB_R1_P7_2 _P7_2
-#define KB_R2_P7_3 _P7_3
-#define KB_R3_P5_3 _P5_3
-#define KB_R4_P5_4 _P5_4
-#define KB_R5_P7_0 _P7_0
+#define KB_R0_P7_0 _P7_0
+#define KB_R1_P7_1 _P7_1
+#define KB_R2_P7_2 _P7_2
+#define KB_R3_P7_3 _P7_3
+#define KB_R4_P5_3 _P5_3
+#define KB_R5_P5_4 _P5_4
 
 // Row Pins
-#define KB_R0 P7_1
-#define KB_R1 P7_2
-#define KB_R2 P7_3
-#define KB_R3 P5_3
-#define KB_R4 P5_4
-#define KB_R5 P7_0
+#define KB_R0 P7_0
+#define KB_R1 P7_1
+#define KB_R2 P7_2
+#define KB_R3 P7_3
+#define KB_R4 P5_3
+#define KB_R5 P5_4
 
 // Column Pin Bits
 #define KB_C0_P5_0  _P5_0
