@@ -53,6 +53,7 @@ src_user = [
     'src/user/user_init.c',
     'src/user/layout_process_record.c',
     'src/user/indicators_start.c',
+    'src/user/indicators_task.c',
     'src/user/indicators_pre_update.c',
     'src/user/indicators_update_step.c',
     'src/user/indicators_post_update.c',

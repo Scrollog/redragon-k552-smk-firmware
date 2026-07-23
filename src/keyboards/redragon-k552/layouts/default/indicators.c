@@ -251,33 +251,43 @@ void indicators_pre_update()
     indicators_pwm_disable();
 }
 
+// Desempacota o frame RGB recebido do host (SignalRGB) do buffer de recepcao
+// para o framebuffer. E uma operacao pesada (102 iteracoes em __xdata) e roda no
+// LOOP PRINCIPAL, NAO na interrupcao do PWM. Se rodasse na ISR (como antes), a
+// cada frame (~60x/s) uma execucao da interrupcao ficava longa demais, atrasando
+// o refresh dos LEDs naquele instante -> flicker que varre as fileiras.
+void indicators_task()
+{
+    __xdata uint8_t *src;
+    __xdata uint8_t r;
+    __xdata uint8_t c;
+    __xdata uint16_t offset;
+
+    if (!host_rgb_pending) {
+        return;
+    }
+
+    if (boot_ignore_rgb == 0) {
+        offset = 0;
+        src    = rgb_rx_buf;
+
+        for (r = 0; r < LED_ROWS; r++) {
+            for (c = 0; c < LED_COLS; c++) {
+                led_fb[r][1][c] = src[offset + c];                   // Green
+                led_fb[r][0][c] = src[offset + LED_COLS + c];        // Red
+                led_fb[r][2][c] = src[offset + (LED_COLS * 2) + c];  // Blue
+            }
+            offset += (LED_COLS * 3);
+        }
+        host_rgb_active = 1;
+    }
+    host_rgb_pending = 0;
+}
+
 bool indicators_update_step(keyboard_state_t *keyboard, uint8_t current_step)
 {
     keyboard;
     current_step;
-
-    if (host_rgb_pending) {
-        static __xdata uint8_t *src;
-        static __xdata uint8_t r;
-        static __xdata uint8_t c;
-        static __xdata uint16_t offset;
-        
-        if (boot_ignore_rgb == 0) {
-            offset = 0;
-            src    = rgb_rx_buf;
-
-            for (r = 0; r < LED_ROWS; r++) {
-                for (c = 0; c < LED_COLS; c++) {
-                    led_fb[r][1][c] = src[offset + c];                   // Green
-                    led_fb[r][0][c] = src[offset + LED_COLS + c];        // Red
-                    led_fb[r][2][c] = src[offset + (LED_COLS * 2) + c];  // Blue
-                }
-                offset += (LED_COLS * 3);
-            }
-            host_rgb_active = 1;
-        }
-        host_rgb_pending = 0;
-    }
 
     if (current_step == 0) {
         if (boot_ignore_rgb > 0) {

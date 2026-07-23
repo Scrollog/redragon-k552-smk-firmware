@@ -37,14 +37,26 @@ void init()
     keyboard_init();
     usb_init();
 
-    // usb interupt priority - 3
-    IPH1 |= (1 << 6);
-    IPL1 |= (1 << 6);
+    // Prioridades de interrupcao (IEN1/IPH1/IPL1: bit0=USB, bit1=PWM0, bit6=UART).
+    // Prioridade = (IPH<<1)|IPL, 0=menor..3=maior.
+    //
+    // A PWM0 dispara o refresh multiplexado dos LEDs (e o scan da matriz). Ela
+    // PRECISA ter prioridade maior que a USB; caso contrario o tráfego USB (ex.:
+    // ~2300 pacotes/s do SignalRGB no EP0) atrasa a ISR do PWM em momentos
+    // variaveis e o brilho dos LEDs fica instavel/piscando.
+
+    // PWM0 (bit1) -> prioridade 3 (maxima)
+    IPH1 |= (1 << 1);
+    IPL1 |= (1 << 1);
+
+    // USB (bit0) -> prioridade 2
+    IPH1 |= (1 << 0);
+    IPL1 &= ~(1 << 0);
 
 #if DEBUG == 1
-    // uart interupt priority - 2
-    IPH1 |= (1 << 6);
-    IPL1 |= (0 << 6);
+    // UART (bit6) -> prioridade 1 (console de debug, abaixo da USB)
+    IPH1 &= ~(1 << 6);
+    IPL1 |= (1 << 6);
 #endif
 
     EA = 1; // enable interrupts
@@ -82,6 +94,10 @@ void main()
         kb_update();
 
         matrix_task();
+
+        // desempacota frames RGB do host fora da ISR do scan/refresh (evita
+        // flicker causado por uma interrupcao longa demais a cada frame)
+        indicators_task();
 
 #if DEBUG == 1
         stack_task();
