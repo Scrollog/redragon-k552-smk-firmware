@@ -23,8 +23,8 @@ static int isqrt_i(int n)
 
 int main(int argc, char **argv)
 {
-    if (argc != 5) {
-        fprintf(stderr, "usage: %s <rows> <cols> <centre_x2> <centre_y2>\n", argv[0]);
+    if (argc < 5 || argc > 6) {
+        fprintf(stderr, "usage: %s <rows> <cols> <centre_x2> <centre_y2> [map_file]\n", argv[0]);
         return 1;
     }
 
@@ -38,11 +38,34 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    int phys_col[64][64];
+    for (int r = 0; r < rows; r++) {
+        for (int c = 0; c < cols; c++) {
+            phys_col[r][c] = c;
+        }
+    }
+
+    if (argc == 6) {
+        FILE *f = fopen(argv[5], "r");
+        if (f) {
+            int r, c, vc;
+            while (fscanf(f, "%d %d %d", &r, &c, &vc) == 3) {
+                if (r >= 0 && r < rows && c >= 0 && c < cols) {
+                    phys_col[r][c] = vc;
+                }
+            }
+            fclose(f);
+        } else {
+            fprintf(stderr, "led_geometry_gen: failed to open map file '%s'\n", argv[5]);
+            return 1;
+        }
+    }
+
     int dist[64][64];
     int maxd = 1;
     for (int r = 0; r < rows; r++) {
         for (int c = 0; c < cols; c++) {
-            int dx     = 2 * c - cx2;
+            int dx     = 2 * phys_col[r][c] - cx2;
             int dy     = 2 * r - cy2;
             int d      = isqrt_i(dx * dx + dy * dy);
             dist[r][c] = d;

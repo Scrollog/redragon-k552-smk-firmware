@@ -22,7 +22,7 @@ parts = [
     ['example', 'sh68f90a', ['default'], {}],
     ['nuphy-air60', 'sh68f90a', ['default'], { 'vendor_id': '0x1209', 'product_id': '0x5552', 'wireless': 'bk3632', 'led_rows': '5', 'led_cols': '16', 'led_cx2': '13', 'led_cy2': '4' }],
     ['eyooso-z11', 'sh68f90a', ['default'], { 'vendor_id': '0x258a', 'product_id': '0x002a', 'led_rows': '5', 'led_cols': '14', 'led_cx2': '13', 'led_cy2': '4' }],
-    ['redragon-k552', 'sh68f90a', ['default'], { 'vendor_id': '0x1209', 'product_id': '0x5552', 'wireless': 'bk3632', 'led_rows': '6', 'led_cols': '17', 'led_cx2': '16', 'led_cy2': '5' }],
+    ['redragon-k552', 'sh68f90a', ['default'], { 'vendor_id': '0x1209', 'product_id': '0x5552', 'wireless': 'bk3632', 'led_rows': '6', 'led_cols': '17', 'led_cx2': '16', 'led_cy2': '5', 'led_map': 'src/keyboards/redragon-k552/led.map' }],
 ]
 
 # SMK
@@ -221,9 +221,14 @@ foreach part : parts
 
         # RGB boards bake their animation geometry into a ROM table at configure time.
         if options.has_key('led_cols')
+            cmd = [gen_led_geometry, options['led_rows'], options['led_cols'], options['led_cx2'], options['led_cy2']]
+            if options.has_key('led_map')
+                cmd += join_paths(meson.current_source_dir(), options['led_map'])
+            endif
+            
             configure_file(
                 output : prefix + 'led_geometry.h',
-                command : [gen_led_geometry, options['led_rows'], options['led_cols'], options['led_cx2'], options['led_cy2']],
+                command : cmd,
                 capture : true,
             )
             cc_args += '-DLED_GEOMETRY_HEADER="@0@led_geometry.h"'.format(prefix)

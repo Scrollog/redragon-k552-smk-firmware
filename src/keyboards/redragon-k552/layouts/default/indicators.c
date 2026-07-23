@@ -64,6 +64,7 @@ static __xdata uint8_t regen_col;
 __xdata uint8_t rgb_rx_buf[RGB_REPORT_SIZE];
 volatile uint8_t host_rgb_pending = 0;
 __xdata volatile uint8_t host_rgb_active = 0;
+static __xdata uint16_t boot_ignore_rgb; // ~4 seconds immunity at boot
 
 void        indicators_pwm_enable();
 void        indicators_pwm_disable();
@@ -97,12 +98,17 @@ void indicators_start()
     ul_phase  = 0;
     regen_row = 0;
     regen_col = 0;
+    
+    // EXPLICITLY INITIALIZE XRAM VARIABLES
+    host_rgb_pending = 0;
+    host_rgb_active  = 0;
+    boot_ignore_rgb  = 4000;
 
     apply_defaults();
     settings_load();
-    if (user_settings.led_effect > FX_OFF) {
-        user_settings.led_effect = FX_OFF;
-    }
+    // FORCE rainbow at boot to guarantee the user sees it
+    user_settings.led_effect = FX_RADIAL;
+    user_settings.led_brightness = 255;
     if (user_settings.led_speed < LED_SPEED_MIN) {
         user_settings.led_speed = LED_SPEED_MIN;
     }
@@ -255,18 +261,28 @@ bool indicators_update_step(keyboard_state_t *keyboard, uint8_t current_step)
         static __xdata uint8_t r;
         static __xdata uint8_t c;
         static __xdata uint16_t offset;
-        src = rgb_rx_buf;
-        offset = 0;
-        for (r = 0; r < LED_ROWS; r++) {
-            for (c = 0; c < LED_COLS; c++) {
-                led_fb[r][1][c] = src[offset + c];                   // Green
-                led_fb[r][0][c] = src[offset + LED_COLS + c];        // Red
-                led_fb[r][2][c] = src[offset + (LED_COLS * 2) + c];  // Blue
+        
+        if (boot_ignore_rgb == 0) {
+            offset = 0;
+            src    = rgb_rx_buf;
+
+            for (r = 0; r < LED_ROWS; r++) {
+                for (c = 0; c < LED_COLS; c++) {
+                    led_fb[r][1][c] = src[offset + c];                   // Green
+                    led_fb[r][0][c] = src[offset + LED_COLS + c];        // Red
+                    led_fb[r][2][c] = src[offset + (LED_COLS * 2) + c];  // Blue
+                }
+                offset += (LED_COLS * 3);
             }
-            offset += (LED_COLS * 3);
+            host_rgb_active = 1;
         }
         host_rgb_pending = 0;
-        host_rgb_active = 1;
+    }
+
+    if (current_step == 0) {
+        if (boot_ignore_rgb > 0) {
+            boot_ignore_rgb--;
+        }
     }
 
     led_regen_one();
@@ -310,6 +326,7 @@ static void led_regen_one()
             led_fb[regen_row][2][regen_col] = user_settings.led_brightness;
         } else if (user_settings.led_effect < FX_OFF) {
             uint8_t h;
+
             switch (user_settings.led_effect) {
                 case FX_HORIZONTAL:
                     h = (uint8_t)(col_hue[regen_col] + led_phase);
