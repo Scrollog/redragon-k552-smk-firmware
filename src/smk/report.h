@@ -23,6 +23,7 @@ enum report_id {
     REPORT_ID_ISP      = 5,
     REPORT_ID_NKRO     = 6,
     REPORT_ID_CONSOLE  = 7,
+    REPORT_ID_APP      = 9,
 };
 
 #define RGB_REPORT_LED_COUNT 102

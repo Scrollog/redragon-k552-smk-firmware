@@ -2,6 +2,7 @@
 #include "kbdef.h"
 #include "pwm.h"
 #include "settings.h"
+#include "app.h"
 #include <string.h>
 #ifdef RF_ENABLED
 #    include "rf_controller.h"
@@ -33,6 +34,7 @@
 
 #define LED_BRIGHTNESS_DEFAULT 255
 #define LED_BRIGHTNESS_STEP    32
+#define LED_BRIGHTNESS_MIN     31 // Fn+espaco apaga; a seta nunca chega ao escuro total
 
 #define LED_DUTY(v) (uint16_t)(0x0400u - ((uint16_t)(v) << 2))
 
@@ -44,10 +46,12 @@ typedef enum {
     FX_HORIZONTAL,
     FX_VERTICAL,
     FX_SOLID,
+    FX_CUSTOM, // uma cor por tecla (app_colors)
     FX_COUNT
 } led_effect_t;
 
 #define FX_OFF FX_COUNT
+_Static_assert(FX_COUNT == LED_EFFECT_COUNT, "LED_EFFECT_COUNT (kbdef.h) deve acompanhar led_effect_t");
 
 #include LED_GEOMETRY_HEADER
 _Static_assert(LED_GEOMETRY_ROWS == LED_ROWS && LED_GEOMETRY_COLS == LED_COLS, "generated LED geometry size does not match the key matrix");
@@ -76,16 +80,21 @@ static __xdata uint8_t          regen_done;
 __xdata uint8_t rgb_rx_buf[RGB_REPORT_SIZE];
 volatile uint8_t host_rgb_pending = 0;
 __xdata volatile uint8_t host_rgb_active = 0;
-static __xdata uint16_t boot_ignore_rgb; // ~4 seconds immunity at boot
+static __xdata uint16_t boot_ignore_rgb; // ~18 s immunity at boot (counts full scans)
+
+// Sem quadros do PC por ~5 s, o teclado volta ao efeito proprio. host_idle conta blocos
+// de 16 varreduras (~72 ms): a ISR soma, o loop principal zera (um byte cada).
+#define HOST_IDLE_LIMIT 70
+static volatile __xdata uint8_t host_idle;
+static __xdata uint8_t          host_idle_div;
 
 void        indicators_pwm_enable();
 void        indicators_pwm_disable();
-static void apply_defaults();
 static void led_regen_one();
 static void led_enable_sink();
 static void led_set_columns();
 
-static void apply_defaults()
+void settings_defaults(void)
 {
     user_settings.led_effect     = FX_RADIAL;
     user_settings.led_brightness = LED_BRIGHTNESS_DEFAULT;
@@ -93,12 +102,42 @@ static void apply_defaults()
     user_settings.ul_effect      = FX_RADIAL;
     user_settings.ul_brightness  = LED_BRIGHTNESS_DEFAULT;
     user_settings.ul_speed       = LED_UL_SPEED_DEFAULT;
+    user_settings.led_power      = 1;
+    user_settings.led_r          = 255;
+    user_settings.led_g          = 255;
+    user_settings.led_b          = 255;
+}
+
+// Corrige valores fora da faixa (flash antiga ou aplicativo).
+void settings_clamp(void)
+{
+    if (user_settings.led_effect >= FX_COUNT) {
+        user_settings.led_effect = FX_RADIAL;
+    }
+    if (user_settings.led_speed < LED_SPEED_MIN) {
+        user_settings.led_speed = LED_SPEED_MIN;
+    }
+    if (user_settings.led_speed > LED_SPEED_MAX) {
+        user_settings.led_speed = LED_SPEED_MAX;
+    }
+    if (user_settings.ul_effect > FX_OFF) {
+        user_settings.ul_effect = FX_OFF;
+    }
+    if (user_settings.ul_speed < LED_SPEED_MIN) {
+        user_settings.ul_speed = LED_SPEED_MIN;
+    }
+    if (user_settings.ul_speed > LED_SPEED_MAX) {
+        user_settings.ul_speed = LED_SPEED_MAX;
+    }
+    if (user_settings.led_power > 1) {
+        user_settings.led_power = 1;
+    }
 }
 
 void indicators_factory_reset()
 {
-    apply_defaults();
-    settings_save();
+    settings_defaults();
+    settings_touch();
 }
 
 void indicators_start()
@@ -118,46 +157,41 @@ void indicators_start()
     host_rgb_active  = 0;
     boot_ignore_rgb  = 4000;
 
-    apply_defaults();
+    host_idle        = 0;
+    host_idle_div    = 0;
+
+    settings_defaults();
     settings_load();
-    // FORCE rainbow at boot to guarantee the user sees it
-    user_settings.led_effect = FX_RADIAL;
-    user_settings.led_brightness = 255;
-    if (user_settings.led_speed < LED_SPEED_MIN) {
-        user_settings.led_speed = LED_SPEED_MIN;
-    }
-    if (user_settings.led_speed > LED_SPEED_MAX) {
-        user_settings.led_speed = LED_SPEED_MAX;
-    }
-    if (user_settings.ul_effect > FX_OFF) {
-        user_settings.ul_effect = FX_OFF;
-    }
-    if (user_settings.ul_speed < LED_SPEED_MIN) {
-        user_settings.ul_speed = LED_SPEED_MIN;
-    }
-    if (user_settings.ul_speed > LED_SPEED_MAX) {
-        user_settings.ul_speed = LED_SPEED_MAX;
-    }
+    settings_clamp();
 
     indicators_pwm_enable();
 }
 
+// Fn+espaco
+void indicators_toggle()
+{
+    user_settings.led_power = !user_settings.led_power;
+    settings_touch();
+}
+
 void indicators_next_effect()
 {
-    if (++user_settings.led_effect > FX_OFF) {
+    if (++user_settings.led_effect >= FX_COUNT) {
         user_settings.led_effect = 0;
     }
-    settings_save();
+    user_settings.led_power = 1;
+    settings_touch();
 }
 
 void indicators_prev_effect()
 {
     if (user_settings.led_effect == 0) {
-        user_settings.led_effect = FX_OFF;
+        user_settings.led_effect = FX_COUNT - 1;
     } else {
         user_settings.led_effect--;
     }
-    settings_save();
+    user_settings.led_power = 1;
+    settings_touch();
 }
 
 void indicators_brightness_up()
@@ -167,17 +201,17 @@ void indicators_brightness_up()
     } else {
         user_settings.led_brightness = (uint8_t)(user_settings.led_brightness + LED_BRIGHTNESS_STEP);
     }
-    settings_save();
+    settings_touch();
 }
 
 void indicators_brightness_down()
 {
-    if (user_settings.led_brightness < LED_BRIGHTNESS_STEP) {
-        user_settings.led_brightness = 0;
+    if (user_settings.led_brightness < LED_BRIGHTNESS_STEP + LED_BRIGHTNESS_MIN) {
+        user_settings.led_brightness = LED_BRIGHTNESS_MIN;
     } else {
         user_settings.led_brightness = (uint8_t)(user_settings.led_brightness - LED_BRIGHTNESS_STEP);
     }
-    settings_save();
+    settings_touch();
 }
 
 void indicators_speed_up()
@@ -185,7 +219,7 @@ void indicators_speed_up()
     if (user_settings.led_speed < LED_SPEED_MAX) {
         user_settings.led_speed++;
     }
-    settings_save();
+    settings_touch();
 }
 
 void indicators_speed_down()
@@ -193,7 +227,7 @@ void indicators_speed_down()
     if (user_settings.led_speed > LED_SPEED_MIN) {
         user_settings.led_speed--;
     }
-    settings_save();
+    settings_touch();
 }
 
 void indicators_ul_next_effect()
@@ -201,7 +235,7 @@ void indicators_ul_next_effect()
     if (++user_settings.ul_effect > FX_OFF) {
         user_settings.ul_effect = 0;
     }
-    settings_save();
+    settings_touch();
 }
 
 void indicators_ul_prev_effect()
@@ -211,7 +245,7 @@ void indicators_ul_prev_effect()
     } else {
         user_settings.ul_effect--;
     }
-    settings_save();
+    settings_touch();
 }
 
 void indicators_ul_brightness_up()
@@ -221,7 +255,7 @@ void indicators_ul_brightness_up()
     } else {
         user_settings.ul_brightness = (uint8_t)(user_settings.ul_brightness + LED_BRIGHTNESS_STEP);
     }
-    settings_save();
+    settings_touch();
 }
 
 void indicators_ul_brightness_down()
@@ -231,7 +265,7 @@ void indicators_ul_brightness_down()
     } else {
         user_settings.ul_brightness = (uint8_t)(user_settings.ul_brightness - LED_BRIGHTNESS_STEP);
     }
-    settings_save();
+    settings_touch();
 }
 
 void indicators_ul_speed_up()
@@ -239,7 +273,7 @@ void indicators_ul_speed_up()
     if (user_settings.ul_speed < LED_SPEED_MAX) {
         user_settings.ul_speed++;
     }
-    settings_save();
+    settings_touch();
 }
 
 void indicators_ul_speed_down()
@@ -247,7 +281,7 @@ void indicators_ul_speed_down()
     if (user_settings.ul_speed > LED_SPEED_MIN) {
         user_settings.ul_speed--;
     }
-    settings_save();
+    settings_touch();
 }
 
 void indicators_pre_update()
@@ -290,13 +324,14 @@ static void led_unpack_host_frame()
 
         for (r = 0; r < LED_ROWS; r++) {
             for (c = 0; c < LED_COLS; c++) {
-                led_fb[r][1][c] = src[offset + c];                   // Green
-                led_fb[r][0][c] = src[offset + LED_COLS + c];        // Red
-                led_fb[r][2][c] = src[offset + (LED_COLS * 2) + c];  // Blue
+                led_fb[r][1][c] = SCALE_BRI(src[offset + c]);                  // Green
+                led_fb[r][0][c] = SCALE_BRI(src[offset + LED_COLS + c]);       // Red
+                led_fb[r][2][c] = SCALE_BRI(src[offset + (LED_COLS * 2) + c]); // Blue
             }
             offset += (LED_COLS * 3);
         }
         host_rgb_active = 1;
+        host_idle       = 0;
     }
     host_rgb_pending = 0;
 }
@@ -306,6 +341,9 @@ void indicators_task()
     uint8_t budget = REGEN_MAX_PER_TASK;
 
     led_unpack_host_frame();
+    if (host_rgb_active && host_idle >= HOST_IDLE_LIMIT) {
+        host_rgb_active = 0; // o PC parou de mandar cores
+    }
 
     // O calculo de cor usa __mulint, que guarda parametros em memoria fixa dividida
     // com o codigo do loop principal (area de overlay). Dentro da ISR ele podia
@@ -325,6 +363,9 @@ bool indicators_update_step(keyboard_state_t *keyboard, uint8_t current_step)
         if (boot_ignore_rgb > 0) {
             boot_ignore_rgb--;
         }
+        if ((++host_idle_div & 15) == 0 && host_idle < 255) {
+            host_idle++;
+        }
     }
 
     // pede um passo da animacao; o calculo roda em indicators_task()
@@ -336,7 +377,7 @@ bool indicators_update_step(keyboard_state_t *keyboard, uint8_t current_step)
     (void)0;
 #else
     if (led_row < LED_ROWS) {
-        if (user_settings.led_effect < FX_OFF || host_rgb_active) {
+        if (user_settings.led_power) {
             led_enable_sink();
             led_set_columns();
         }
@@ -364,15 +405,23 @@ void indicators_post_update()
 
 static void led_regen_one()
 {
+    static __xdata uint16_t color_pos;
+
     if (host_rgb_active) {
         return;
     }
 
     if (regen_row < LED_ROWS) {
         if (user_settings.led_effect == FX_SOLID) {
-            led_fb[regen_row][0][regen_col] = user_settings.led_brightness;
-            led_fb[regen_row][1][regen_col] = user_settings.led_brightness;
-            led_fb[regen_row][2][regen_col] = user_settings.led_brightness;
+            led_fb[regen_row][0][regen_col] = SCALE_BRI(user_settings.led_r);
+            led_fb[regen_row][1][regen_col] = SCALE_BRI(user_settings.led_g);
+            led_fb[regen_row][2][regen_col] = SCALE_BRI(user_settings.led_b);
+        } else if (user_settings.led_effect == FX_CUSTOM) {
+            color_pos = (uint16_t)regen_row * LED_COLS + regen_col;
+            color_pos += color_pos << 1; // x3
+            led_fb[regen_row][0][regen_col] = SCALE_BRI(app_colors[color_pos]);
+            led_fb[regen_row][1][regen_col] = SCALE_BRI(app_colors[color_pos + 1]);
+            led_fb[regen_row][2][regen_col] = SCALE_BRI(app_colors[color_pos + 2]);
         } else if (user_settings.led_effect < FX_OFF) {
             uint8_t h;
 
@@ -571,6 +620,12 @@ static void led_set_columns()
     SET_PWM_DUTY_2(LED_PWM_C14, LED_DUTY(fb[14]));
     SET_PWM_DUTY_2(LED_PWM_C15, LED_DUTY(fb[15]));
     SET_PWM_DUTY_2(LED_PWM_C16, LED_DUTY(fb[16]));
+}
+
+// Apaga tudo antes de reiniciar (interrupcoes ja desligadas).
+void indicators_blank(void)
+{
+    indicators_pre_update();
 }
 
 void indicators_pwm_enable()

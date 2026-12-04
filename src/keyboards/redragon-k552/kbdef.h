@@ -172,6 +172,14 @@
 #define RF_BB_SPI_MOSI_P0_7 _P0_7
 #define RF_BB_SPI_MOT_P0_5  _P0_5
 
+// Protocolo do aplicativo de configuracao (app.c): mapa de teclas, cores e macros
+#define KB_APP_PROTOCOL 1
+#define APP_MACRO_COUNT 16
+#define BOOT_RESET_ROW  1 // Backspace
+#define BOOT_RESET_COL  13
+#define APP_REPORT_SIZE 32 // inclui o report id
+#define LED_EFFECT_COUNT 5
+
 enum custom_keycodes {
     LNK_24G = SAFE_RANGE,
     LNK_BT1,
@@ -187,6 +195,13 @@ enum custom_keycodes {
     UL_MODE,
     RESET_HOLD,
     FACT_RESET,
+
+    // Novos codigos SEMPRE no fim: o aplicativo guarda estes numeros na flash.
+    KB_LED_TOG,     // liga/desliga os LEDs
+    KB_WIN_LOCK, // trava/destrava a tecla Windows
+    KB_RESTART,  // reinicia o teclado
+    APP_MACRO_0, // 16 macros seguidas
+    APP_MACRO_LAST = APP_MACRO_0 + 15,
 
     KB_SAFE_RANGE,
 };

@@ -96,7 +96,7 @@ possible_src_keyboard = [
     'user_matrix.c',
     'user_init.c',
     # 'user_keyboard.c',
-    'kb.c'
+    'kb.c',
 ]
 
 possible_src_layout = [
@@ -112,7 +112,7 @@ cc_base_args = [
     '--model-small',
     '--xram-size', '0x1000',
     '--xram-loc', '0x0000',
-    '--code-size', '0xec00', # cap code below the flash config sector (0xEC00) + bootloader
+    '--code-size', '0xe600', # cap code below the flash record sectors (flash.h) + bootloader
     '--opt-code-speed',
     '--out-fmt-ihx',
 
@@ -217,6 +217,12 @@ foreach part : parts
                 src_main += 'src/keyboards/@0@/layouts/@1@/@2@'.format(keyboard, layout, src)
             endif
         endforeach
+
+        # configuration app protocol (optional), linked last
+        src_app = 'src/keyboards/@0@/app.c'.format(keyboard)
+        if fs.is_file(src_app)
+            src_main += src_app
+        endif
 
         prefix = '@0@_@1@_'.format(keyboard, layout)
 

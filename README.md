@@ -21,7 +21,8 @@ You can very easily end up with a bricked device if the written firmware can't j
 | Keyboard | MCU | ISP | USB | Wireless | Details |
 | -------- | --- | --- | --- | -------- | ------- |
 | [NuPhy Air60 v1](https://nuphy.com/products/air60) | SH68F90A / BYK916 | ✅ | ✅ | 2.4G (BT WIP) | [Details](docs/keyboards/nuphy-air60.md) |
-| E-YOOSO Z11 | SH68F90A / BYK901 | ✅ | ✅ | N/A | [Details](docs/keyboards/nuphy-air60.md) |
+| E-YOOSO Z11 | SH68F90A / BYK901 | ✅ | ✅ | N/A | [Details](docs/keyboards/eyooso-z11.md) |
+| Redragon K552 ABNT2 | SH68F90A / BYK916 | Untested | ✅ | Untested | [Details](docs/keyboards/redragon-k552.md), [App protocol](docs/keyboards/redragon-k552-app.md) |
 
 ## Developing
 
@@ -51,6 +52,16 @@ meson setup build # configure meson build dir
 meson compile -C build nuphy-air60_default_smk.hex # build firmware for nuphy-air60 with the default layout
 meson compile -C build nuphy-air60_default_flash # write firmware to the device via sinowealth-kb-tool
 ```
+
+#### Windows, without Nix or Meson
+
+Only Python and [sdcc](https://sdcc.sourceforge.net/) (tested with 4.6.0) are needed:
+
+```powershell
+python tools/build_windows.py redragon-k552
+```
+
+The Redragon K552 is flashed with sinodude, see its [details page](docs/keyboards/redragon-k552.md).
 
 ## Acknowledgements
 

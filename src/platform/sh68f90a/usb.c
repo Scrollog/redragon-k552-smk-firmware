@@ -22,6 +22,7 @@
 #define BCDHID 0x0111 // HID Class Spec Version
 
 #include "indicators.h"
+#include "kbdef.h"
 
 enum usb_string_index {
     USB_STRING_LANGUAGE_ID   = 0,
@@ -42,6 +43,11 @@ typedef enum {
 extern __xdata uint8_t rgb_rx_buf[];
 extern volatile uint8_t host_rgb_pending;
 static uint16_t rgb_rx_offset;
+
+#ifdef KB_APP_PROTOCOL
+extern __xdata uint8_t          app_rx[];
+extern volatile __xdata uint8_t app_rx_pending;
+#endif
 
 // Copia usada SOMENTE dentro da interrupcao USB. O memcpy da biblioteca guarda
 // ponteiros em memoria fixa (area de overlay) que tambem e usada pelo loop
@@ -150,6 +156,35 @@ const uint8_t hid_report_desc_extra[] = {
         HID_RI_OUTPUT(8, HID_IOF_DATA | HID_IOF_VARIABLE | HID_IOF_ABSOLUTE),
     HID_RI_END_COLLECTION(0),
 
+    HID_RI_USAGE_PAGE(8, 0x0c),           // Consumer
+    HID_RI_USAGE(8, 0x01),                // Consumer Control (midia, volume, calculadora...)
+    HID_RI_COLLECTION(8, 0x01),           // Application
+        HID_RI_REPORT_ID(8, REPORT_ID_CONSUMER),
+        HID_RI_USAGE_MINIMUM(8, 0x00),
+        HID_RI_USAGE_MAXIMUM(16, 0x02ff),
+        HID_RI_LOGICAL_MINIMUM(8, 0x00),
+        HID_RI_LOGICAL_MAXIMUM(16, 0x02ff),
+        HID_RI_REPORT_SIZE(8, 16),
+        HID_RI_REPORT_COUNT(8, 1),
+        HID_RI_INPUT(8, HID_IOF_DATA | HID_IOF_ARRAY | HID_IOF_ABSOLUTE),
+    HID_RI_END_COLLECTION(0),
+
+#ifdef KB_APP_PROTOCOL
+    HID_RI_USAGE_PAGE(16, 0xff55),        // Vendor (aplicativo de configuracao)
+    HID_RI_USAGE(8, 0x01),
+    HID_RI_COLLECTION(8, 0x01),           // Application
+        HID_RI_REPORT_ID(8, REPORT_ID_APP),
+        HID_RI_LOGICAL_MINIMUM(8, 0x00),
+        HID_RI_LOGICAL_MAXIMUM(16, 0x00ff),
+        HID_RI_REPORT_SIZE(8, 8),
+        HID_RI_REPORT_COUNT(8, APP_REPORT_SIZE - 1),
+        HID_RI_USAGE(8, 0x02),
+        HID_RI_INPUT(8, HID_IOF_DATA | HID_IOF_VARIABLE | HID_IOF_ABSOLUTE),
+        HID_RI_USAGE(8, 0x03),
+        HID_RI_OUTPUT(8, HID_IOF_DATA | HID_IOF_VARIABLE | HID_IOF_ABSOLUTE),
+    HID_RI_END_COLLECTION(0),
+#endif // KB_APP_PROTOCOL
+
 #if DEBUG == 1
     HID_RI_USAGE_PAGE(16, 0xff31),        // Vendor (QMK console page)
     HID_RI_USAGE(8, 0x74),                // Console
@@ -204,7 +239,7 @@ usb_desc_device_c usb_desc_device = {
     .bMaxPacketSize0    = 8,
     .idVendor           = USB_VID,
     .idProduct          = USB_PID,
-    .bcdDevice          = 0x0004,
+    .bcdDevice          = 0x0005,
     .iManufacturer      = USB_STRING_MANUFACTURER,
     .iProduct           = USB_STRING_PRODUCT,
     .iSerialNumber      = USB_STRING_SERIAL_NUMBER,
@@ -445,6 +480,22 @@ void usb_send_extra(__xdata report_extra_t *report)
     SET_EP2_CNT(EXTRA_REPORT_SIZE);
     SET_EP2_IN_RDY;
 }
+
+#ifdef KB_APP_PROTOCOL
+void usb_send_app(__xdata uint8_t *report)
+{
+    uint8_t timeout = 0;
+    while (timeout < 255 && EP2CON & _IEP2RDY) {
+        delay_us(40);
+        timeout++;
+    }
+
+    set_ep2_in_buffer(report, APP_REPORT_SIZE);
+
+    SET_EP2_CNT(APP_REPORT_SIZE);
+    SET_EP2_IN_RDY;
+}
+#endif // KB_APP_PROTOCOL
 
 uint8_t usb_device_state_get_protocol()
 {
@@ -1109,8 +1160,19 @@ static void usb_ep2_out_irq()
 
     uint16_t remaining = RGB_REPORT_SIZE - rgb_rx_offset;
     uint8_t src_offset = 0;
-    
+    __bit   last_packet = (pkt_len < EP2_BUF_SIZE); // pacote curto = fim da transferencia
+
     if (rgb_rx_offset == 0) {
+#ifdef KB_APP_PROTOCOL
+        if (EP2_OUT_BUF[0] == REPORT_ID_APP) {
+            // um pedido por vez: o loop principal zera app_rx_pending ao responder
+            if (!app_rx_pending && pkt_len == APP_REPORT_SIZE) {
+                ISR_COPY(app_rx, EP2_OUT_BUF, APP_REPORT_SIZE);
+                app_rx_pending = 1;
+            }
+            return;
+        }
+#endif
         if (EP2_OUT_BUF[0] == REPORT_ID_RGB) {
             src_offset = 1;
             pkt_len -= 1;
@@ -1129,6 +1191,8 @@ static void usb_ep2_out_irq()
     if (rgb_rx_offset >= RGB_REPORT_SIZE) {
         host_rgb_pending = 1;
         rgb_rx_offset = 0;
+    } else if (last_packet) {
+        rgb_rx_offset = 0; // quadro cortado no meio: recomeca no proximo
     }
 }
 

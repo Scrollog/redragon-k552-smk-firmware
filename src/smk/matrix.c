@@ -9,6 +9,9 @@
 #include "kbdef.h"
 #include "host.h"
 #include "delay.h"
+#ifdef KB_APP_PROTOCOL
+#    include "app.h"
+#endif
 #include <stdlib.h>
 #include <stdbool.h>
 
@@ -71,11 +74,37 @@ volatile bool                 matrix_updated;
 
 uint8_t action_layer;
 
+// Mapa de teclas: fixo na flash, ou em RAM quando o teclado aceita troca por USB.
+#ifdef KB_APP_PROTOCOL
+#    define KEYMAP        app_keymap
+#    define KEYMAP_LAYERS APP_LAYERS
+#else
+#    define KEYMAP keymaps
+#endif
+
+// Codigo que cada tecla enviou ao ser apertada: ao soltar usa o mesmo, mesmo que a
+// camada (Fn) ou o mapa tenha mudado no meio. Assim nenhuma tecla fica presa.
+static __xdata uint16_t pressed_code[MATRIX_ROWS][MATRIX_COLS];
+
+static volatile __xdata uint8_t scan_count;
+
+uint8_t matrix_scan_count(void)
+{
+    return scan_count;
+}
+
 void matrix_init()
 {
     current_step   = 0;
     matrix_updated = false;
     action_layer   = 0;
+    scan_count     = 0;
+
+    for (uint8_t r = 0; r < MATRIX_ROWS; r++) {
+        for (uint8_t c = 0; c < MATRIX_COLS; c++) {
+            pressed_code[r][c] = KC_NO;
+        }
+    }
 
     for (int i = 0; i < MATRIX_COLS; i++) {
         matrix[i]          = 0;
@@ -98,7 +127,22 @@ matrix_col_t matrix_can_read()
 
 void process_key_state(uint8_t row, uint8_t col, bool pressed)
 {
-    uint16_t qcode = keymaps[0][row][col];
+    uint16_t qcode;
+
+    if (pressed) {
+        qcode = KEYMAP[0][row][col];
+        if (action_layer && !IS_QK_MOMENTARY(qcode)) {
+            uint16_t acode = KEYMAP[action_layer][row][col];
+
+            if (acode != KC_TRANSPARENT) {
+                qcode = acode;
+            }
+        }
+        pressed_code[row][col] = qcode;
+    } else {
+        qcode                  = pressed_code[row][col];
+        pressed_code[row][col] = KC_NO;
+    }
 
     // FIXME: this debug statement causes a delay which has a sideffect of fixing
     // a sticky-key problem for the last row of keys (report is unsent on key-up)
@@ -116,8 +160,12 @@ void process_key_state(uint8_t row, uint8_t col, bool pressed)
     if (IS_QK_MOMENTARY(qcode)) {
         if (pressed) {
             action_layer = QK_MOMENTARY_GET_LAYER(qcode);
+#ifdef KEYMAP_LAYERS
+            if (action_layer >= KEYMAP_LAYERS) {
+                action_layer = 0; // mapa trocado pelo aplicativo: camada inexistente
+            }
+#endif
         } else {
-            clear_keys();
             action_layer = 0;
         }
 
@@ -125,12 +173,8 @@ void process_key_state(uint8_t row, uint8_t col, bool pressed)
         return;
     }
 
-    if (action_layer) {
-        uint16_t acode = keymaps[action_layer][row][col];
-
-        if (acode != KC_TRANSPARENT) {
-            qcode = acode;
-        }
+    if (qcode == KC_NO) {
+        return;
     }
 
     if (!kb_process_record(qcode, pressed)) {
@@ -305,6 +349,7 @@ void matrix_scan_step()
     } else {
         current_step   = 0;
         matrix_updated = true;
+        scan_count++;
     }
 
     indicators_post_update();

@@ -7,11 +7,17 @@
 // (sector 119) which the bootloader uses to enter the app - so sector 119 must NEVER
 // be erased. We use the sector just below it, and cap the linker (--code-size 0xEC00)
 // so no program code is ever placed here.
-#define CFG_ADDR   0xEC00u // flash sector 118 (0xEC00..0xEDFF)
-#define CFG_MAGIC0 0x5Au
-#define CFG_MAGIC1 0xA5u
-// record layout: [magic0][magic1][len][payload x len][checksum]
-#define CFG_HDR 3u // magic0, magic1, len precede the payload
+//
+// Each record owns one 512-byte sector (addresses in flash.h); the linker cap keeps
+// program code below the lowest one.
+#define REC_MAGIC0 0x5Au
+#define REC_MAGIC1 0xA6u // 0xA5 was the old 8-bit-length settings record
+// record layout: [magic0][magic1][len lo][len hi][payload x len][sum lo][sum hi]
+#define REC_HDR 4u
+
+__xdata uint16_t         flash_addr;
+__xdata uint8_t *__xdata flash_ptr;
+__xdata uint16_t         flash_len;
 
 // SSP operation codes and the fixed unlock sequence (datasheet 7.4).
 #define SSP_PROGRAM 0x6Eu
@@ -48,68 +54,81 @@ static void ssp_run(uint16_t addr, uint8_t op, uint8_t data)
     EA    = 1;
 }
 
-static void flash_erase_config(void)
-{
-    ssp_run(CFG_ADDR, SSP_ERASE, 0);
-}
-
 static void flash_program(uint16_t addr, uint8_t data)
 {
     ssp_run(addr, SSP_PROGRAM, data);
 }
 
-bool flash_settings_load(__xdata uint8_t *dst, uint8_t len)
+static bool flash_record_header_ok(void)
 {
-    if (flash_read(CFG_ADDR) != CFG_MAGIC0 || flash_read(CFG_ADDR + 1) != CFG_MAGIC1) {
+    if (flash_read(flash_addr) != REC_MAGIC0 || flash_read(flash_addr + 1) != REC_MAGIC1) {
         return false;
     }
-    if (flash_read(CFG_ADDR + 2) != len) {
-        return false; // a different-sized record (e.g. struct changed) - ignore it
+    return flash_read(flash_addr + 2) == (uint8_t)(flash_len & 0xff) && flash_read(flash_addr + 3) == (uint8_t)(flash_len >> 8);
+}
+
+bool flash_record_load(void)
+{
+    __xdata uint16_t i;
+    __xdata uint16_t sum = 0;
+
+    if (!flash_record_header_ok()) {
+        return false; // empty, or a different-sized record (e.g. struct changed)
+    }
+    for (i = 0; i < flash_len; i++) {
+        sum += flash_read(flash_addr + REC_HDR + i);
+    }
+    if (flash_read(flash_addr + REC_HDR + flash_len) != (uint8_t)(sum & 0xff)) {
+        return false;
+    }
+    if (flash_read(flash_addr + REC_HDR + flash_len + 1) != (uint8_t)(sum >> 8)) {
+        return false;
     }
 
-    uint8_t sum = 0;
-    for (uint8_t i = 0; i < len; i++) {
-        sum += flash_read((uint16_t)(CFG_ADDR + CFG_HDR + i));
-    }
-    if (flash_read((uint16_t)(CFG_ADDR + CFG_HDR + len)) != sum) {
-        return false; // checksum mismatch
-    }
-
-    // valid: commit to dst only now, so a bad record never corrupts the caller's data
-    for (uint8_t i = 0; i < len; i++) {
-        dst[i] = flash_read((uint16_t)(CFG_ADDR + CFG_HDR + i));
+    // valid: commit only now, so a bad record never corrupts the caller's data
+    for (i = 0; i < flash_len; i++) {
+        flash_ptr[i] = flash_read(flash_addr + REC_HDR + i);
     }
     return true;
 }
 
-void flash_settings_save(const __xdata uint8_t *src, uint8_t len)
+void flash_record_erase(void)
 {
-    // skip the write entirely if the stored record already matches (avoids wear)
-    bool same = flash_read(CFG_ADDR) == CFG_MAGIC0 && flash_read(CFG_ADDR + 1) == CFG_MAGIC1 && flash_read(CFG_ADDR + 2) == len;
-    if (same) {
-        for (uint8_t i = 0; i < len; i++) {
-            if (flash_read((uint16_t)(CFG_ADDR + CFG_HDR + i)) != src[i]) {
-                same = false;
-                break;
-            }
+    if (flash_read(flash_addr) != 0xFF || flash_read(flash_addr + 1) != 0xFF) {
+        ssp_run(flash_addr, SSP_ERASE, 0);
+    }
+}
+
+void flash_record_save(void)
+{
+    __xdata uint16_t i;
+    __xdata uint16_t sum  = 0;
+    __xdata bool     same = flash_record_header_ok();
+
+    for (i = 0; i < flash_len; i++) {
+        sum += flash_ptr[i];
+        if (same && flash_read(flash_addr + REC_HDR + i) != flash_ptr[i]) {
+            same = false;
         }
     }
+    if (same && (flash_read(flash_addr + REC_HDR + flash_len) != (uint8_t)(sum & 0xff) || flash_read(flash_addr + REC_HDR + flash_len + 1) != (uint8_t)(sum >> 8))) {
+        same = false;
+    }
     if (same) {
-        return;
+        return; // avoids wear
     }
 
-    // The SH68F90A only programs bytes right after a sector erase ("once programmed,
-    // a sector can't be programmed again until erased"), so each change rewrites the
-    // whole record: erase, then magic + length + payload + checksum.
-    flash_erase_config();
-    flash_program(CFG_ADDR + 0, CFG_MAGIC0);
-    flash_program(CFG_ADDR + 1, CFG_MAGIC1);
-    flash_program(CFG_ADDR + 2, len);
-
-    uint8_t sum = 0;
-    for (uint8_t i = 0; i < len; i++) {
-        flash_program((uint16_t)(CFG_ADDR + CFG_HDR + i), src[i]);
-        sum += src[i];
+    // The SH68F90A only programs bytes right after a sector erase, so each change
+    // rewrites the whole record. The magic goes last: a power cut in the middle
+    // leaves an invalid record (defaults) instead of a half-written one.
+    ssp_run(flash_addr, SSP_ERASE, 0);
+    flash_program(flash_addr + 2, (uint8_t)(flash_len & 0xff));
+    flash_program(flash_addr + 3, (uint8_t)(flash_len >> 8));
+    for (i = 0; i < flash_len; i++) {
+        flash_program(flash_addr + REC_HDR + i, flash_ptr[i]);
     }
-    flash_program((uint16_t)(CFG_ADDR + CFG_HDR + len), sum);
+    flash_program(flash_addr + REC_HDR + flash_len, (uint8_t)(sum & 0xff));
+    flash_program(flash_addr + REC_HDR + flash_len + 1, (uint8_t)(sum >> 8));
+    flash_program(flash_addr + 0, REC_MAGIC0);
+    flash_program(flash_addr + 1, REC_MAGIC1);
 }

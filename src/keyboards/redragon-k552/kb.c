@@ -6,6 +6,9 @@
 #include "debug.h"
 #include "report.h"
 #include "usb.h"
+#include "app.h"
+#include "matrix.h"
+#include "settings.h"
 
 #ifdef RF_ENABLED
 #    include "rf_controller.h"
@@ -28,10 +31,26 @@ typedef struct {
 
 volatile __xdata user_keyboard_state_t user_keyboard_state;
 
+// Tecla Windows travada (Fn+Windows); volta destravada ao religar.
+static __xdata bool win_locked;
+static __xdata bool boot_check_done;
+
+// While UL_MODE (the "?" key on the Fn layer) is held, the RGB_* chords adjust the
+// underglow instead of the main backlight. Held in xdata to spare internal RAM.
+static __xdata bool ul_mode_active;
+
+// While RESET_HOLD (Fn+Tab) is held, pressing FACT_RESET (V) factory-resets settings.
+static __xdata bool reset_mode_active;
+
 void kb_init()
 {
     user_keyboard_state.conn_mode = CONN_MODE_SWITCH;
     user_keyboard_state.os_mode   = OS_MODE_SWITCH;
+    win_locked                    = false;
+    boot_check_done               = false;
+    ul_mode_active                = false;
+    reset_mode_active             = false;
+    app_init();
 }
 
 void kb_update_switches()
@@ -91,17 +110,36 @@ extern void indicators_ul_brightness_down();
 extern void indicators_ul_speed_up();
 extern void indicators_ul_speed_down();
 extern void indicators_factory_reset();
-
-// While UL_MODE (the "?" key on the Fn layer) is held, the RGB_* chords adjust the
-// underglow instead of the main backlight. Held in xdata to spare internal RAM.
-static __xdata bool ul_mode_active;
-
-// While RESET_HOLD (Fn+Tab) is held, pressing FACT_RESET (V) factory-resets settings.
-static __xdata bool reset_mode_active;
+extern void indicators_toggle();
 
 bool kb_process_record(uint16_t keycode, bool key_pressed)
 {
+    if (keycode >= APP_MACRO_0 && keycode <= APP_MACRO_LAST) {
+        if (key_pressed) {
+            app_macro_start((uint8_t)(keycode - APP_MACRO_0));
+        }
+        return false;
+    }
+
     switch (keycode) {
+        case KC_LEFT_GUI:
+        case KC_RIGHT_GUI:
+            return !(win_locked && key_pressed); // soltar sempre passa
+        case KB_WIN_LOCK:
+            if (key_pressed) {
+                win_locked = !win_locked;
+            }
+            return false;
+        case KB_RESTART:
+            if (key_pressed) {
+                app_restart();
+            }
+            return false;
+        case KB_LED_TOG:
+            if (key_pressed) {
+                indicators_toggle();
+            }
+            return false;
         case UL_MODE:
             ul_mode_active = key_pressed;
             return false;
@@ -239,4 +277,17 @@ void kb_update()
     }
 #endif
     ticks++;
+
+    // Segurar Backspace ao ligar o cabo: volta tudo ao padrao. Le a posicao fisica,
+    // entao funciona mesmo se o mapa de teclas tiver sido trocado por engano. Espera
+    // umas 40 varreduras (~0,2 s) para o filtro das teclas ja ter um resultado.
+    if (!boot_check_done && matrix_scan_count() >= 40) {
+        boot_check_done = true;
+        if (matrix_get_col(BOOT_RESET_COL) & (1 << BOOT_RESET_ROW)) {
+            app_factory_reset();
+        }
+    }
+
+    app_task();
+    settings_task(matrix_scan_count());
 }

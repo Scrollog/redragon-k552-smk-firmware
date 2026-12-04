@@ -3,14 +3,28 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-// Generic persistence of a small record (up to ~500 bytes) in the reserved on-chip
-// flash sector, via the SH68F90A Sector Self-Programming (SSP) feature. Survives power
-// cycles, but a firmware reflash wipes it. See flash.c for the storage layout & safety.
+// Persistence of records (up to 506 bytes each) in reserved on-chip flash sectors, via
+// the SH68F90A Sector Self-Programming (SSP) feature. Survives power cycles, but a
+// firmware reflash wipes it. See flash.c for the storage layout & safety.
 
-// Copies the stored record into `dst` and returns true iff a valid record of exactly
-// `len` bytes exists; otherwise leaves `dst` untouched and returns false.
-bool flash_settings_load(__xdata uint8_t *dst, uint8_t len);
+#define FLASH_ADDR_SETTINGS 0xEC00u
+#define FLASH_ADDR_KEYMAP   0xEA00u
+#define FLASH_ADDR_COLORS   0xE800u
+#define FLASH_ADDR_MACROS   0xE600u // lowest record: also the --code-size cap
 
-// Erase + rewrite the record (no-op if the stored bytes already match `src`). Briefly
-// disables interrupts while the flash operation runs.
-void flash_settings_save(const __xdata uint8_t *src, uint8_t len);
+// Arguments of the functions below (globals in __xdata: internal RAM is full).
+// Main loop only.
+extern __xdata uint16_t         flash_addr;
+extern __xdata uint8_t *__xdata flash_ptr;
+extern __xdata uint16_t         flash_len;
+
+// Copies the stored record into flash_ptr and returns true iff a valid record of exactly
+// flash_len bytes exists; otherwise leaves flash_ptr untouched and returns false.
+bool flash_record_load(void);
+
+// Erase + rewrite the record (no-op if the stored bytes already match). Briefly
+// disables interrupts while each flash operation runs.
+void flash_record_save(void);
+
+// Erases the record, so the next load fails and defaults are used.
+void flash_record_erase(void);
