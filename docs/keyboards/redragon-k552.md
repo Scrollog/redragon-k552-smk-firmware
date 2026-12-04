@@ -53,6 +53,10 @@ the keyboard yet** and was tested only in the emulator.
 In this order: radial, horizontal, vertical, solid color, one color per key, breathing,
 wave and reaction to key press. The app chooses the colors of the last five.
 
+When the PC stops sending colors (SignalRGB closed), the lights go dark after about 4 seconds
+and stay dark. A Fn light key, the app, or new colors from the PC bring them back. While the
+PC is asleep or off but the cable still has power, the lights are dark too.
+
 Lock keys show their state, in every effect and also with SignalRGB colors:
 
 | Key | LED |
@@ -147,7 +151,7 @@ Live colors arrive through endpoint 2, at about 12 frames per second at most.
 
 Flashing the firmware again erases everything that was saved.
 
-Version 2 uses 28,193 bytes of program and 3,714 of the 4,096 bytes of external RAM.
+Version 2 uses 28,283 bytes of program and 3,716 of the 4,096 bytes of external RAM.
 
 Internal RAM is almost full. New variables should be `__xdata`, and code that runs in an
 interrupt must not use the memory area the compiler shares between functions (overlay).

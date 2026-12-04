@@ -10,6 +10,7 @@ enum {
 };
 
 extern volatile uint8_t __xdata usb_reset_count;
+extern volatile uint8_t __xdata usb_suspended;
 
 void    usb_init();
 void    usb_send_report(__xdata report_keyboard_t *report);

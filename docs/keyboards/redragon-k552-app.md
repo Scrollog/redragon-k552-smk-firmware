@@ -17,6 +17,7 @@ keyboard yet. Of protocol 1, only INFO was tested on the real keyboard.
 | Media keys and repeat modes in macros | region 3 |
 | Fn light keys save only what they change | region 0 |
 | PC colors accepted about 1 s after power up, not 18 s | live colors |
+| Dark when the PC stops sending colors or goes to sleep | live colors |
 | Caps Lock, Scroll Lock and Windows LEDs show the key state | region 0 |
 
 Macros, colors and settings from protocol 1 stay valid. An old keymap fits in layers 0 and 1.
@@ -99,6 +100,9 @@ STATUS data:
 | 1 | bit 0: the keyboard is showing colors from the PC; bit 1: the Windows key is locked |
 
 STATUS takes up to about 0.2 s in the emulator. The keys and lights keep working meanwhile.
+
+While the PC is asleep or off but the cable still has power, all lights are dark. They come
+back when the PC wakes up.
 Right after power up, bit 0 stays 0 for about 1 s, because PC colors are ignored then.
 
 ## Region 0: settings (10 bytes)
@@ -208,8 +212,10 @@ When changing macros, write the whole region and only then send SAVE.
 
 Report `8` sends the whole keyboard at once: 306 bytes after the id. Each row has 17
 greens, 17 reds and 17 blues, **in that order**. The limit is about 12 frames per second.
-After about 4 seconds without frames, the keyboard returns to its own effect. For about
-1 second after power up, frames are ignored (18 seconds in protocol 1).
+About 4 seconds after the last frame, the lights go **dark and stay dark**, like other RGB
+devices (in protocol 1 the keyboard showed its own effect again). They come back with new
+frames, a Fn light key, a WRITE to region 0, or a restart. For about 1 second after power
+up, frames are ignored (18 seconds in protocol 1).
 
 On Windows this report appears as another HID device of the same keyboard: usage page
 `0xFF00`, usage `0x02`. The app and SignalRGB should not send colors at the same time.

@@ -155,9 +155,36 @@ def locks():
     st,dt=cmd(e,1); ck('INFO unchanged',dt[:8]==bytes([2,2,0,6,17,4,16,8])); ck('STATUS unchanged',status(e)[1]==3,status(e))
     return e
 
+def dark():
+    e=boot(); FB=static('indicators','led_fb'); px=lambda r,c:tuple(e.x[FB+r*51+c+17*k] for k in range(3)); e.x[e.adr('_keyboard_state')]=6
+    allpx=lambda:[px(r,c) for r in range(6) for c in range(17) if (r,c)!=(5,1)]
+    alldark=lambda:all(p==(0,0,0) for p in allpx())
+    wrreg(e,0,0,bytes([3,255,4])); wrreg(e,0,7,bytes([100,150,200])); run(e,1200); lit=px(2,5)
+    ck('own effect lit',lit==(99,149,199) and not alldark(),lit)
+    f=bytes([8])+bytes([200]*306); pk=[f[i:i+64] for i in range(0,307,64)]
+    def stream(ms):
+        for _ in range(ms//50): e.outq.extend(pk); run(e,50)
+    stream(300); ck('PC colors shown',px(2,5)==(199,199,199),px(2,5))
+    run(e,3000); ck('PC colors kept for ~3 s',px(2,5)==(199,199,199),px(2,5))
+    run(e,2500); ck('dark after the PC stops',alldark()); run(e,8000); ck('stays dark',alldark())
+    S=lambda:list(e.x[e.adr('_user_settings'):e.adr('_user_settings')+10]); ck('settings not changed',S()[:3]==[3,255,4] and S()[6]==1,S())
+    wrreg(e,0,1,bytes([255])); run(e,300); ck('app writing settings: lit again',px(2,5)==lit,px(2,5))
+    stream(300); run(e,6500); ck('dark again',alldark())
+    fn(e,(4,14)); run(e,300); ck('Fn light key: lit again',px(2,5)==lit,px(2,5))
+    stream(300); run(e,6500); fn(e,(5,5)); run(e,300); ck('Fn+Space while dark: lit, LEDs stay on',px(2,5)==lit and S()[6]==1,(px(2,5),S()[6]))
+    fn(e,(5,5)); run(e,300); ck('Fn+Space still turns them off',S()[6]==0); fn(e,(5,5)); run(e,300)
+    # PC asleep (USB suspend)
+    usb_event(e,2); run(e,100); ck('PC asleep: dark',alldark()); run(e,3000); ck('PC asleep: stays dark',alldark())
+    usb_event(e,4); run(e,100); ck('PC awake: own effect back',px(2,5)==lit,px(2,5))
+    usb_event(e,2); run(e,100); usb_reset(e); run(e,200); ck('USB reset also wakes',px(2,5)==lit,px(2,5))
+    stream(300); usb_event(e,2); run(e,100); ck('asleep during PC colors: dark at once',alldark())
+    usb_event(e,4); run(e,300); ck('awake: dark until PC colors return',alldark()); stream(300); ck('PC colors again',px(2,5)==(199,199,199),px(2,5))
+    tap(e,(3,1)); ck('keys still work after all this',True)
+    return e
+
 if __name__=='__main__':
     only=sys.argv[2:]; sp=0
-    for f in (basics,macros,layers,lights,locks):
+    for f in (basics,macros,layers,lights,locks,dark):
         if not only or f.__name__ in only: e=f(); sp=max(sp,e.max_sp); ck(f.__name__+': no bad flash access',not e.bad)
     print('stack max',hex(sp),'FAILS',lib.fails)
     sys.exit(lib.fails>0)

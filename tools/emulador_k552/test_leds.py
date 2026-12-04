@@ -22,6 +22,7 @@ run(e,60); hr=e.adr('_host_rgb_active')
 ck('PC frame shown',px(2,3)[0] in(199,200) and e.x[hr]==1,(px(2,3),e.x[hr]))
 t=0
 while e.x[hr] and t<8000: run(e,100); t+=100
-run(e,900); ck('back to own effect',px(2,3)==(9,19,29),(t,px(2,3)))
+run(e,900); ck('dark after the PC stops',px(2,3)==(0,0,0),(t,px(2,3)))
+wrreg(e,0,0,bytes([3])); run(e,900); ck('app brings the own effect back',px(2,3)==(9,19,29),px(2,3))
 print('FAILS',lib.fails)
 sys.exit(lib.fails>0)

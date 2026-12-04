@@ -3,6 +3,7 @@
 #include "pwm.h"
 #include "settings.h"
 #include "matrix.h"
+#include "usb.h"
 #include "app.h"
 #include <string.h>
 #ifdef RF_ENABLED
@@ -92,11 +93,16 @@ __xdata volatile uint8_t host_rgb_active = 0;
 #define BOOT_IGNORE_RGB_SCANS 220
 static __xdata uint16_t boot_ignore_rgb;
 
-// After ~5 s without frames from the PC, the keyboard returns to its own effect. host_idle
-// counts blocks of 16 scans (~72 ms): the ISR adds, the main loop clears (one byte each).
+// After ~4 s without frames from the PC (SignalRGB closed, PC off), the lights go dark and
+// stay dark, like other RGB devices. host_idle counts blocks of 16 scans (~72 ms): the ISR
+// adds, the main loop clears (one byte each).
 #define HOST_IDLE_LIMIT 70
 static volatile __xdata uint8_t host_idle;
 static __xdata uint8_t          host_idle_div;
+
+// 1 after the PC stopped sending colors. Cleared by new PC colors, a Fn light key, the app
+// changing the settings, or a restart.
+static __xdata uint8_t host_dark;
 
 void        indicators_pwm_enable();
 void        indicators_pwm_disable();
@@ -142,12 +148,20 @@ void settings_clamp(void)
     if (user_settings.led_power > 1) {
         user_settings.led_power = 1;
     }
+    host_dark = 0; // the app changed the lights: show them
+}
+
+// A Fn light key was used: the own effect shows again.
+static void lights_changed(uint16_t fields)
+{
+    host_dark = 0;
+    settings_touch(fields);
 }
 
 void indicators_factory_reset()
 {
     settings_defaults();
-    settings_touch(SETTINGS_ALL);
+    lights_changed(SETTINGS_ALL);
 }
 
 void indicators_start()
@@ -169,6 +183,7 @@ void indicators_start()
 
     host_idle        = 0;
     host_idle_div    = 0;
+    host_dark        = 0;
 
     settings_defaults();
     settings_load();
@@ -187,8 +202,12 @@ void indicators_start()
 // Fn+space
 void indicators_toggle()
 {
-    user_settings.led_power = !user_settings.led_power;
-    settings_touch(SETTINGS_FIELD(led_power));
+    if (host_dark) {
+        user_settings.led_power = 1; // dark because the PC stopped: this key turns them on
+    } else {
+        user_settings.led_power = !user_settings.led_power;
+    }
+    lights_changed(SETTINGS_FIELD(led_power));
 }
 
 void indicators_next_effect()
@@ -197,7 +216,7 @@ void indicators_next_effect()
         user_settings.led_effect = 0;
     }
     user_settings.led_power = 1;
-    settings_touch(SETTINGS_FIELD(led_effect) | SETTINGS_FIELD(led_power));
+    lights_changed(SETTINGS_FIELD(led_effect) | SETTINGS_FIELD(led_power));
 }
 
 void indicators_prev_effect()
@@ -208,7 +227,7 @@ void indicators_prev_effect()
         user_settings.led_effect--;
     }
     user_settings.led_power = 1;
-    settings_touch(SETTINGS_FIELD(led_effect) | SETTINGS_FIELD(led_power));
+    lights_changed(SETTINGS_FIELD(led_effect) | SETTINGS_FIELD(led_power));
 }
 
 void indicators_brightness_up()
@@ -218,7 +237,7 @@ void indicators_brightness_up()
     } else {
         user_settings.led_brightness = (uint8_t)(user_settings.led_brightness + LED_BRIGHTNESS_STEP);
     }
-    settings_touch(SETTINGS_FIELD(led_brightness));
+    lights_changed(SETTINGS_FIELD(led_brightness));
 }
 
 void indicators_brightness_down()
@@ -228,7 +247,7 @@ void indicators_brightness_down()
     } else {
         user_settings.led_brightness = (uint8_t)(user_settings.led_brightness - LED_BRIGHTNESS_STEP);
     }
-    settings_touch(SETTINGS_FIELD(led_brightness));
+    lights_changed(SETTINGS_FIELD(led_brightness));
 }
 
 void indicators_speed_up()
@@ -236,7 +255,7 @@ void indicators_speed_up()
     if (user_settings.led_speed < LED_SPEED_MAX) {
         user_settings.led_speed++;
     }
-    settings_touch(SETTINGS_FIELD(led_speed));
+    lights_changed(SETTINGS_FIELD(led_speed));
 }
 
 void indicators_speed_down()
@@ -244,7 +263,7 @@ void indicators_speed_down()
     if (user_settings.led_speed > LED_SPEED_MIN) {
         user_settings.led_speed--;
     }
-    settings_touch(SETTINGS_FIELD(led_speed));
+    lights_changed(SETTINGS_FIELD(led_speed));
 }
 
 void indicators_ul_next_effect()
@@ -252,7 +271,7 @@ void indicators_ul_next_effect()
     if (++user_settings.ul_effect > FX_OFF) {
         user_settings.ul_effect = 0;
     }
-    settings_touch(SETTINGS_FIELD(ul_effect));
+    lights_changed(SETTINGS_FIELD(ul_effect));
 }
 
 void indicators_ul_prev_effect()
@@ -262,7 +281,7 @@ void indicators_ul_prev_effect()
     } else {
         user_settings.ul_effect--;
     }
-    settings_touch(SETTINGS_FIELD(ul_effect));
+    lights_changed(SETTINGS_FIELD(ul_effect));
 }
 
 void indicators_ul_brightness_up()
@@ -272,7 +291,7 @@ void indicators_ul_brightness_up()
     } else {
         user_settings.ul_brightness = (uint8_t)(user_settings.ul_brightness + LED_BRIGHTNESS_STEP);
     }
-    settings_touch(SETTINGS_FIELD(ul_brightness));
+    lights_changed(SETTINGS_FIELD(ul_brightness));
 }
 
 void indicators_ul_brightness_down()
@@ -282,7 +301,7 @@ void indicators_ul_brightness_down()
     } else {
         user_settings.ul_brightness = (uint8_t)(user_settings.ul_brightness - LED_BRIGHTNESS_STEP);
     }
-    settings_touch(SETTINGS_FIELD(ul_brightness));
+    lights_changed(SETTINGS_FIELD(ul_brightness));
 }
 
 void indicators_ul_speed_up()
@@ -290,7 +309,7 @@ void indicators_ul_speed_up()
     if (user_settings.ul_speed < LED_SPEED_MAX) {
         user_settings.ul_speed++;
     }
-    settings_touch(SETTINGS_FIELD(ul_speed));
+    lights_changed(SETTINGS_FIELD(ul_speed));
 }
 
 void indicators_ul_speed_down()
@@ -298,7 +317,7 @@ void indicators_ul_speed_down()
     if (user_settings.ul_speed > LED_SPEED_MIN) {
         user_settings.ul_speed--;
     }
-    settings_touch(SETTINGS_FIELD(ul_speed));
+    lights_changed(SETTINGS_FIELD(ul_speed));
 }
 
 void indicators_pre_update()
@@ -408,8 +427,13 @@ void indicators_task()
         led_update_dark_map();
         led_unpack_host_frame();
     }
-    if (host_rgb_active && host_idle >= HOST_IDLE_LIMIT) {
-        host_rgb_active = 0; // the PC stopped sending colors
+    if (host_rgb_active) {
+        if (host_idle >= HOST_IDLE_LIMIT || usb_suspended) {
+            host_rgb_active = 0; // the PC stopped sending colors
+            host_dark       = 1;
+        } else {
+            host_dark = 0;
+        }
     }
 
     // The color math uses __mulint, which keeps parameters in fixed memory shared with the
@@ -553,7 +577,7 @@ static void led_regen_one()
     }
 
     if (regen_row < LED_ROWS) {
-        if (led_key_dark((uint8_t)(regen_row * LED_COLS + regen_col))) {
+        if (host_dark || usb_suspended || led_key_dark((uint8_t)(regen_row * LED_COLS + regen_col))) {
             // decided first, so the LED is never written lit, not even for a moment
             led_fb[regen_row][0][regen_col] = 0;
             led_fb[regen_row][1][regen_col] = 0;

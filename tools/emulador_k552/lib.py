@@ -44,6 +44,9 @@ def usb_reset(e): # the PC finds the keyboard again
     while e.isr or not e.sfr[0xa8]&0x80: e.step()
     e.sfr[0x93]=0; e.sfr[0x92]=1; e.intr('usb',e.a_usb,3); run(e,5)
     e.usbq=[bytes([0,5,9,0,0,0,0,0]),bytes([0,9,1,0,0,0,0,0])]
+def usb_event(e,flag): # USBIF1 interrupt: 2 = suspend (PC asleep), 4 = resume
+    while e.isr or not e.sfr[0xa8]&0x80: e.step()
+    e.sfr[0x93]=0; e.sfr[0x92]=flag; e.intr('usb',e.a_usb,3); run(e,5)
 def static(module,name): # address of a static variable
     return int(re.search(r'^ +([0-9A-F]{6}) +\d+ _'+name+':',open(os.path.join(d,'obj',module+'.rst'),errors='replace').read(),re.M).group(1),16)
 def saved(e): return bytes(e.rom[FL0:FL1])
