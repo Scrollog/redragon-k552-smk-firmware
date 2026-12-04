@@ -20,6 +20,7 @@ the keyboard yet** and was tested only in the emulator.
 | Wireless | the radio code is compiled in, but untested on this keyboard |
 | SignalRGB plugin | `Redragon_K552_RGB.js` |
 | Commands for an app | [redragon-k552-app.md](redragon-k552-app.md) |
+| Windows app | [redragon-k552-smk-app](https://github.com/Scrollog/redragon-k552-smk-app) |
 
 ## Fn keys
 

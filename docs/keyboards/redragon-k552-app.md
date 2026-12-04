@@ -3,6 +3,9 @@
 This guide explains how a program on the PC (a Tauri app, for example) talks to the
 keyboard to change keys, colors, effects and macros.
 
+The Windows app that uses this protocol is
+[redragon-k552-smk-app](https://github.com/Scrollog/redragon-k552-smk-app).
+
 This is **protocol 2**. It was tested only in the **emulator** and is not on the real
 keyboard yet. Of protocol 1, only INFO was tested on the real keyboard.
 
