@@ -9,6 +9,9 @@ enum {
     USB_PROTOCOL_REPORT = 1,
 };
 
+extern volatile uint8_t __xdata usb_reset_count;
+extern volatile uint8_t __xdata usb_suspended;
+
 void    usb_init();
 void    usb_send_report(__xdata report_keyboard_t *report);
 void    usb_send_nkro(__xdata report_nkro_t *report);

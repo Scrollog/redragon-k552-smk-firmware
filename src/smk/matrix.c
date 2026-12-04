@@ -125,6 +125,30 @@ matrix_col_t matrix_can_read()
     return matrix_updated;
 }
 
+// Highest layer whose Fn key is still held (0 = none).
+static uint8_t held_layer(void)
+{
+    __xdata uint8_t r, c, layer;
+    __xdata uint8_t top = 0;
+
+    for (r = 0; r < MATRIX_ROWS; r++) {
+        for (c = 0; c < MATRIX_COLS; c++) {
+            if (IS_QK_MOMENTARY(pressed_code[r][c])) {
+                layer = QK_MOMENTARY_GET_LAYER(pressed_code[r][c]);
+#ifdef KEYMAP_LAYERS
+                if (layer >= KEYMAP_LAYERS) {
+                    continue; // layer does not exist
+                }
+#endif
+                if (layer > top) {
+                    top = layer;
+                }
+            }
+        }
+    }
+    return top;
+}
+
 void process_key_state(uint8_t row, uint8_t col, bool pressed)
 {
     uint16_t qcode;
@@ -139,6 +163,9 @@ void process_key_state(uint8_t row, uint8_t col, bool pressed)
             }
         }
         pressed_code[row][col] = qcode;
+#ifdef KB_APP_PROTOCOL
+        indicators_key_pressed(row, col);
+#endif
     } else {
         qcode                  = pressed_code[row][col];
         pressed_code[row][col] = KC_NO;
@@ -158,16 +185,7 @@ void process_key_state(uint8_t row, uint8_t col, bool pressed)
 #endif
 
     if (IS_QK_MOMENTARY(qcode)) {
-        if (pressed) {
-            action_layer = QK_MOMENTARY_GET_LAYER(qcode);
-#ifdef KEYMAP_LAYERS
-            if (action_layer >= KEYMAP_LAYERS) {
-                action_layer = 0; // keymap changed by the app: layer does not exist
-            }
-#endif
-        } else {
-            action_layer = 0;
-        }
+        action_layer = held_layer();
 
         dprintf("CHANGED LAYER: %d\r\n", action_layer);
         return;

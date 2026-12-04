@@ -26,6 +26,9 @@
     { K50, K51, K52, K53, K54, K55, K56, K57, K58, K59, K5A, K5B, K5C, K5D, K5E, K5F, K5G }  \
 }
 
+#define ROW_EMPTY { _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______ }
+#define LAYER_EMPTY { ROW_EMPTY, ROW_EMPTY, ROW_EMPTY, ROW_EMPTY, ROW_EMPTY, ROW_EMPTY }
+
 // Layer names
 #define _WIN_BL 0
 #define _WIN_FL 1
@@ -65,6 +68,10 @@ const uint16_t keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         // Windows = lock; space = LEDs; left/right = speed; down = less brightness
         _______, KB_WIN_LOCK, _______, _______, _______, KB_LED_TOG, _______, _______, _______, _______, _______, _______, _______, _______, RGB_SPD_DN, RGB_BRI_DN, RGB_SPD_UP
     ),
+
+    // Free layers: everything comes from the base layer until the app changes it.
+    [2] = LAYER_EMPTY,
+    [3] = LAYER_EMPTY,
 };
 
 // clang-format on

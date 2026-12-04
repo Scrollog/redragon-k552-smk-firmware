@@ -418,8 +418,18 @@ __bit                      usb_remote_wakeup;
 uint8_t __xdata            idle_time;
 usb_ep0_state_t __xdata    usb_ep0_state;
 
+// Counts USB resets (the PC found the keyboard again): the main loop compares it to stop
+// a macro that is playing.
+volatile uint8_t __xdata usb_reset_count;
+
+// 1 while the PC is asleep or off but the cable still has power (USB suspend). Set and
+// cleared by the interrupt only; the main loop turns the lights off meanwhile.
+volatile uint8_t __xdata usb_suspended;
+
 void usb_init()
 {
+    usb_reset_count++;
+    usb_suspended = 0;
     usb_device_state     = USB_DEVICE_STATE_DEFAULT;
     received_usb_addr    = 0;
     active_configuration = 0;
@@ -701,11 +711,14 @@ void usb_interrupt_handler() __interrupt(_INT_USB)
                 usb_init();
             } else if (temp_usbif1 & _SETUPIF) {
                 USBIF1 &= ~_SETUPIF;
+                usb_suspended = 0;
                 usb_setup_irq();
             } else if (temp_usbif1 & _RESMIF) { // RESMIF
                 USBIF1 &= ~_RESMIF;
+                usb_suspended = 0;
             } else if (temp_usbif1 & _SUSPIF) { // SUSPIF
                 USBIF1 &= ~_SUSPIF;
+                usb_suspended = 1;
             } else if (temp_usbif1 & _USBRSTIF) { // BUSRSTIF
                 USBIF1 &= ~_USBRSTIF;
 

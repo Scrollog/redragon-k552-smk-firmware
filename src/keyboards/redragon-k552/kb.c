@@ -53,9 +53,15 @@ void kb_init()
     app_init();
 }
 
+bool kb_win_locked(void)
+{
+    return win_locked;
+}
+
 void kb_update_switches()
 {
     if (user_keyboard_state.conn_mode != CONN_MODE_SWITCH) {
+        app_macro_stop(); // its keys are released where they were pressed
         user_keyboard_state.conn_mode = CONN_MODE_SWITCH;
         switch (user_keyboard_state.conn_mode) {
             case KEYBOARD_CONN_MODE_USB:
@@ -115,9 +121,7 @@ extern void indicators_toggle();
 bool kb_process_record(uint16_t keycode, bool key_pressed)
 {
     if (keycode >= APP_MACRO_0 && keycode <= APP_MACRO_LAST) {
-        if (key_pressed) {
-            app_macro_start((uint8_t)(keycode - APP_MACRO_0));
-        }
+        app_macro_key((uint8_t)(keycode - APP_MACRO_0), key_pressed);
         return false;
     }
 

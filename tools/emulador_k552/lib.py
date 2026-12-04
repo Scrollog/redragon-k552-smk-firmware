@@ -5,6 +5,7 @@ from emu import Emu
 root=os.path.dirname(os.path.dirname(HERE))
 d=os.path.abspath(sys.argv[1]) if len(sys.argv)>1 else os.path.join(root,'build_redragon-k552')
 h=open(root+'/src/platform/sh68f90a/sh68f90a.h',errors='replace').read()
+FL0,FL1=0xe200,0xee00 # flash records
 sf=lambda n:int(re.search(r'SFR\('+n+r',\s*(0x[0-9a-f]+)\)',h).group(1),16)
 OEP2IF=1<<int(re.search(r'define _OEP2IF\s+\(1u << (\d)\)',h).group(1))
 class E2(Emu):
@@ -12,12 +13,12 @@ class E2(Emu):
         super().__init__(d); s.outq=[]; s.fl=[]; s.bad=0; s.halt=False
         end=max(i for i in range(65536) if s.rom[i])+1
         s.rom[end:]=b'\xff'*(65536-end)
-        if flash: s.rom[0xe600:0xee00]=flash
+        if flash: s.rom[FL0:FL1]=flash
     def wr(s,a,v):
         super().wr(a,v)
         if a==0xf6 and v==6:
             ad=s.sfr[0xf7]<<8|s.sfr[0xfb]
-            if ad<0xe600 or ad>=0xee00: s.bad+=1; print('BAD FLASH ADDR',hex(ad))
+            if ad<FL0 or ad>=FL1: s.bad+=1; print('BAD FLASH ADDR',hex(ad))
             if s.sfr[0xf2]==0xe6:
                 b=ad&0xfe00; s.rom[b:b+512]=b'\xff'*512; s.fl.append(('erase',hex(b)))
             elif s.sfr[0xf2]==0x6e:
@@ -39,6 +40,16 @@ def boot(flash=None,p55=1,keys=(),hold=0):
 def run(e,ms):
     t=e.cyc+24000*ms
     while e.cyc<t and not e.halt: e.step()
+def usb_reset(e): # the PC finds the keyboard again
+    while e.isr or not e.sfr[0xa8]&0x80: e.step()
+    e.sfr[0x93]=0; e.sfr[0x92]=1; e.intr('usb',e.a_usb,3); run(e,5)
+    e.usbq=[bytes([0,5,9,0,0,0,0,0]),bytes([0,9,1,0,0,0,0,0])]
+def usb_event(e,flag): # USBIF1 interrupt: 2 = suspend (PC asleep), 4 = resume
+    while e.isr or not e.sfr[0xa8]&0x80: e.step()
+    e.sfr[0x93]=0; e.sfr[0x92]=flag; e.intr('usb',e.a_usb,3); run(e,5)
+def static(module,name): # address of a static variable
+    return int(re.search(r'^ +([0-9A-F]{6}) +\d+ _'+name+':',open(os.path.join(d,'obj',module+'.rst'),errors='replace').read(),re.M).group(1),16)
+def saved(e): return bytes(e.rom[FL0:FL1])
 def reps(e):
     r=[(ep,x.hex()) for c,ep,x in e.rep if x[:1]!=b'\x07']; e.rep.clear(); return r
 FN=(5,9)
