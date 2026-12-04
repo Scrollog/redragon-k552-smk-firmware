@@ -127,9 +127,9 @@ def find_keyboard_rgb_node(target_vid=0x1209, target_pid=0x5552):
 
     for p in candidate_paths:
         if "col02" in p.lower():
-            return p, "col02 (Coleção de RGB)"
+            return p, "col02 (RGB collection)"
     if candidate_paths:
-        return candidate_paths[0], "Nó genérico"
+        return candidate_paths[0], "Generic node"
     return None, None
 
 def send_led_state(handle, row, col, r, g, b):
@@ -148,16 +148,16 @@ def send_led_state(handle, row, col, r, g, b):
 
 def main():
     print("==========================================================")
-    print("      MAPEADOR DE MATRIZ RGB DE PRECISÃO (LED POR LED)")
+    print("      PRECISION RGB MATRIX MAPPER (LED BY LED)")
     print("==========================================================")
-    print("Localizando nó de iluminação RGB do teclado...")
+    print("Looking for the keyboard RGB lighting node...")
 
     path, label = find_keyboard_rgb_node()
     if not path:
-        print("\n[ERRO] Dispositivo não encontrado.")
+        print("\n[ERROR] Device not found.")
         sys.exit(1)
 
-    print(f"\n[SUCESSO] Teclado localizado! ({label})")
+    print(f"\n[SUCCESS] Keyboard found! ({label})")
     
     handle = kernel32.CreateFileW(
         path,
@@ -170,21 +170,21 @@ def main():
     )
 
     if not handle or handle == INVALID_HANDLE_VALUE:
-        print("[ERRO] Falha ao abrir o handle do dispositivo.")
+        print("[ERROR] Failed to open the device handle.")
         sys.exit(1)
 
     leds = [(r, c) for r in range(6) for c in range(16)]
     idx = 0
     mapping = {}
 
-    print("\nInstruções:")
-    print(" - Um LED acenderá em BRANCO.")
-    print(" - Digite o nome da tecla que acendeu (ex: 'ESC', 'A', 'ENTER') e pressione Enter.")
-    print(" - Se nenhuma tecla acender, apenas pressione Enter para pular para o próximo LED.")
-    print(" - Comandos Especiais:")
-    print("     [n] -> Próximo LED (ou apenas Enter)")
-    print("     [p] -> LED Anterior")
-    print("     [q] -> Sair e mostrar o resultado")
+    print("\nInstructions:")
+    print(" - One LED will light up in WHITE.")
+    print(" - Type the name of the key that lit up (e.g. 'ESC', 'A', 'ENTER') and press Enter.")
+    print(" - If no key lights up, just press Enter to skip to the next LED.")
+    print(" - Special commands:")
+    print("     [n] -> Next LED (or just Enter)")
+    print("     [p] -> Previous LED")
+    print("     [q] -> Quit and show the result")
     print("==========================================================\n")
 
     while True:
@@ -194,7 +194,7 @@ def main():
         send_led_state(handle, row, col, 255, 255, 255)
         
         print(f"\n---> [LED {idx+1}/{len(leds)}] Row {row}, Col {col}")
-        cmd = input("Qual tecla acendeu? [n/p/q ou Nome]: ").strip()
+        cmd = input("Which key lit up? [n/p/q or name]: ").strip()
         
         if cmd.lower() == 'q':
             send_led_state(handle, None, None, 0, 0, 0)
@@ -205,30 +205,30 @@ def main():
             idx = (idx - 1) % len(leds)
         else:
             mapping[(row, col)] = cmd
-            print(f"  [OK] Mapeado: Row {row}, Col {col} ===> {cmd}")
+            print(f"  [OK] Mapped: Row {row}, Col {col} ===> {cmd}")
             idx = (idx + 1) % len(leds)
 
     kernel32.CloseHandle(handle)
     
     print("\n==========================================================")
-    print("             RESULTADO FINAL DO MAPEAMENTO")
+    print("             FINAL MAPPING RESULT")
     print("==========================================================")
     
     # Save to a text file as well
     out_file = "matrix_map_result.txt"
     try:
         with open(out_file, "w", encoding="utf-8") as f:
-            f.write("Mapeamento da Matriz RGB\n")
-            f.write("Row | Col | Tecla\n")
+            f.write("RGB matrix mapping\n")
+            f.write("Row | Col | Key\n")
             f.write("-" * 30 + "\n")
             for (r, c), key in sorted(mapping.items()):
                 line = f" {r}  | {c:<2}  | {key}"
                 print(line)
                 f.write(line + "\n")
         print("==========================================================")
-        print(f"Mapeamento salvo em: {out_file}")
+        print(f"Mapping saved to: {out_file}")
     except Exception as e:
-        print("Erro ao salvar arquivo de texto:", e)
+        print("Error saving the text file:", e)
         for (r, c), key in sorted(mapping.items()):
             print(f" Row {r}, Col {c:<2} ===> {key}")
 

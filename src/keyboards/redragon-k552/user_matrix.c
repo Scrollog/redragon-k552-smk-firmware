@@ -2,10 +2,10 @@
 #include "user_matrix.h"
 #include "delay.h"
 
-// Entre um passo e outro as colunas ficam em nivel baixo (post_scan) ou no PWM dos
-// LEDs, entao a linha de uma tecla segurada comeca a leitura em nivel baixo. Com
-// TODAS as colunas em alto, esperamos o pull-up devolver as 6 linhas ao alto antes
-// de baixar a coluna que sera lida. Sem isso a tecla aparece em outras colunas.
+// Between steps the columns are low (post_scan) or driven by the LED PWM, so the row of
+// a held key starts the read at low level. With ALL columns high, we wait for the
+// pull-ups to bring the 6 rows back to high before lowering the column that will be
+// read. Without this the key shows up on other columns.
 #define ROW_RECOVERY_US 40
 
 void user_matrix_pre_scan(uint8_t col)

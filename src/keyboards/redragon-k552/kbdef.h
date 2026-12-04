@@ -6,7 +6,7 @@
 #define MATRIX_ROWS 6
 #define MATRIX_COLS 17
 
-// as linhas ja foram recuperadas em user_matrix_pre_scan; basta a coluna assentar
+// the rows have already recovered in user_matrix_pre_scan; only the column must settle
 #define MATRIX_SETTLE_US 10
 
 // Row Pin Bits
@@ -82,47 +82,47 @@
 #define LED_PWM_C15 PWM25
 #define LED_PWM_C16 PWM24
 
-// RGB Row Pins — mapeamento corrigido via diagnóstico hardware
+// RGB row pins - mapping corrected through hardware diagnosis
 //
-// Mapeamento descoberto experimentalmente:
-//   Fileira física 0 (F-keys):  R=P6_0,  G=???,   B=???
-// Mapeamento CONFIRMADO experimentalmente (diagnose_rgb.py):
-//   Fileira física 0 (F-keys):  R=P6_0,  G=P4_2(?), B=P4_1(?)
-//   Fileira física 1 (Números): R=P6_1,  G=P0_4,   B=P0_3
-//   Fileira física 2 (QWERTY):  R=P6_2,  G=P6_7,   B=P6_6
-//   Fileira física 3 (ASDF):    R=P6_3,  G=P0_2,   B=P5_7
-//   Fileira física 4 (ZXCV):    R=P6_4,  G=P4_5,   B=P4_6
-//   Fileira física 5 (Espaço):  R=P6_5,  G=P4_3,   B=P4_4
+// Mapping found experimentally:
+//   Physical row 0 (F-keys):  R=P6_0,  G=???,   B=???
+// Mapping CONFIRMED experimentally (diagnose_rgb.py):
+//   Physical row 0 (F-keys):  R=P6_0,  G=P4_2(?), B=P4_1(?)
+//   Physical row 1 (Numbers): R=P6_1,  G=P0_4,   B=P0_3
+//   Physical row 2 (QWERTY):  R=P6_2,  G=P6_7,   B=P6_6
+//   Physical row 3 (ASDF):    R=P6_3,  G=P0_2,   B=P5_7
+//   Physical row 4 (ZXCV):    R=P6_4,  G=P4_5,   B=P4_6
+//   Physical row 5 (Space):   R=P6_5,  G=P4_3,   B=P4_4
 //
-// Padrão Port 6 para Vermelho: P6_0..P6_5 = linhas 0..5 (sequencial!)
-// F-keys G/B: hipótese P4_2/P4_1 (pinos Port 4 ainda não testados)
+// Port 6 pattern for red: P6_0..P6_5 = rows 0..5 (sequential!)
+// F-keys G/B: P4_2/P4_1 hypothesis (Port 4 pins not tested yet)
 
-// Row 0: F-keys — R=P6_0 (confirmado), G=P4_1 (confirmado), B=P4_0 (teste)
+// Row 0: F-keys - R=P6_0 (confirmed), G=P4_1 (confirmed), B=P4_0 (test)
 #define RGB_R0R P6_0
 #define RGB_R0G P4_1
 #define RGB_R0B P4_0
 
-// Row 1: Números — todos confirmados
+// Row 1: Numbers - all confirmed
 #define RGB_R1R P6_1
 #define RGB_R1G P0_4
 #define RGB_R1B P0_3
 
-// Row 2: QWERTY — todos confirmados
+// Row 2: QWERTY - all confirmed
 #define RGB_R2R P6_2
 #define RGB_R2G P6_7
 #define RGB_R2B P6_6
 
-// Row 3: ASDF — todos confirmados
+// Row 3: ASDF - all confirmed
 #define RGB_R3R P6_3
 #define RGB_R3G P0_2
 #define RGB_R3B P5_7
 
-// Row 4: ZXCV — R=P6_4 (sequencial Port6), G/B confirmados
+// Row 4: ZXCV - R=P6_4 (sequential Port 6), G/B confirmed
 #define RGB_R4R P6_4
 #define RGB_R4G P4_5
 #define RGB_R4B P4_6
 
-// Row 5: Espaço — todos confirmados
+// Row 5: Space - all confirmed
 #define RGB_R5R P6_5
 #define RGB_R5G P4_3
 #define RGB_R5B P4_4
@@ -172,12 +172,12 @@
 #define RF_BB_SPI_MOSI_P0_7 _P0_7
 #define RF_BB_SPI_MOT_P0_5  _P0_5
 
-// Protocolo do aplicativo de configuracao (app.c): mapa de teclas, cores e macros
+// Configuration app protocol (app.c): keymap, colors and macros
 #define KB_APP_PROTOCOL 1
 #define APP_MACRO_COUNT 16
 #define BOOT_RESET_ROW  1 // Backspace
 #define BOOT_RESET_COL  13
-#define APP_REPORT_SIZE 32 // inclui o report id
+#define APP_REPORT_SIZE 32 // includes the report id
 #define LED_EFFECT_COUNT 5
 
 enum custom_keycodes {
@@ -196,11 +196,11 @@ enum custom_keycodes {
     RESET_HOLD,
     FACT_RESET,
 
-    // Novos codigos SEMPRE no fim: o aplicativo guarda estes numeros na flash.
-    KB_LED_TOG,     // liga/desliga os LEDs
-    KB_WIN_LOCK, // trava/destrava a tecla Windows
-    KB_RESTART,  // reinicia o teclado
-    APP_MACRO_0, // 16 macros seguidas
+    // New codes ALWAYS at the end: the app stores these numbers in flash.
+    KB_LED_TOG,     // LEDs on/off
+    KB_WIN_LOCK, // locks/unlocks the Windows key
+    KB_RESTART,  // restarts the keyboard
+    APP_MACRO_0, // 16 macros in a row
     APP_MACRO_LAST = APP_MACRO_0 + 15,
 
     KB_SAFE_RANGE,

@@ -8,7 +8,7 @@ def test_last_column():
     try:
         handle.open(VID, PID)
     except:
-        print("Teclado nao encontrado.")
+        print("Keyboard not found.")
         return
         
     num_rows = 6
@@ -17,11 +17,11 @@ def test_last_column():
     buffer = (ctypes.c_ubyte * REPORT_SIZE)()
     buffer[0] = 8 # REPORT_ID
     
-    # Preencher tudo com 0
+    # Fill everything with 0
     for i in range(1, REPORT_SIZE):
         buffer[i] = 0
         
-    # Acender apenas a COLUNA 16 da LINHA 0
+    # Light only COLUMN 16 of ROW 0
     # offset = 0
     # Green = buffer[1 + 16]
     # Red = buffer[1 + 17 + 16]
@@ -32,9 +32,9 @@ def test_last_column():
     
     try:
         handle.send_feature_report(buffer)
-        print("Comando enviado! Verifique se a ultima coluna da primeira fileira acendeu (Branco).")
+        print("Command sent! Check that the last column of the first row lit up (white).")
     except Exception as e:
-        print("Falha:", e)
+        print("Failed:", e)
 
 if __name__ == '__main__':
     test_last_column()

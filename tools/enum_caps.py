@@ -24,4 +24,4 @@ while setup.SetupDiEnumDeviceInterfaces(ctypes.c_void_p(h),None,ctypes.byref(g),
                         print(f"usage_page=0x{c.UsagePage:04X} usage=0x{c.Usage:04X} feat_len={c.FeatureLen} in={c.InputLen} | {path.split('#')[2][:22] if len(path.split('#'))>2 else path}")
                     hid.HidD_FreePreparsedData(pp)
             k32.CloseHandle(ctypes.c_void_p(hh))
-print("fim")
+print("end")

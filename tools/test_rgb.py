@@ -128,9 +128,9 @@ def find_keyboard_rgb_node(target_vid=0x1209, target_pid=0x5552):
     # Prioritize col02 (RGB Feature Collection)
     for p in candidate_paths:
         if "col02" in p.lower():
-            return p, "col02 (Coleção de RGB)"
+            return p, "col02 (RGB collection)"
     if candidate_paths:
-        return candidate_paths[0], "Nó genérico"
+        return candidate_paths[0], "Generic node"
     return None, None
 
 def send_rgb_feature_report(handle, r, g, b, led_count=96):
@@ -150,16 +150,16 @@ def send_rgb_feature_report(handle, r, g, b, led_count=96):
 
 def main():
     print("==========================================================")
-    print("  INSTRUMENTAÇÃO DE TESTE RGB - TECLADO SMK / REDRAGON")
+    print("  RGB TEST TOOL - SMK / REDRAGON KEYBOARD")
     print("==========================================================")
-    print("Localizando nó de iluminação RGB do teclado (VID 0x05AC / PID 0x024F)...")
+    print("Looking for the keyboard RGB lighting node (VID 0x05AC / PID 0x024F)...")
 
     path, node_type = find_keyboard_rgb_node()
     if not path:
-        print("[ERRO] Nenhum nó do teclado SMK foi localizado nas portas USB.")
+        print("[ERROR] No SMK keyboard node was found on the USB ports.")
         sys.exit(1)
 
-    print(f"\n[SUCESSO] Teclado localizado! ({node_type})")
+    print(f"\n[SUCCESS] Keyboard found! ({node_type})")
     print(f"Path: {path}")
 
     handle = kernel32.CreateFileW(
@@ -184,31 +184,31 @@ def main():
         )
 
     if not handle or handle == INVALID_HANDLE_VALUE:
-        print(f"[ERRO] Não foi possível abrir o handle para o nó RGB. WinErr: {kernel32.GetLastError()}")
+        print(f"[ERROR] Could not open the handle for the RGB node. WinErr: {kernel32.GetLastError()}")
         sys.exit(1)
 
     try:
         colors = [
-            ("VERMELHO", 255, 0, 0),
-            ("VERDE",    0, 255, 0),
-            ("AZUL",     0, 0, 255),
-            ("BRANCO",   255, 255, 255),
-            ("DESLIGADO", 0, 0, 0)
+            ("RED", 255, 0, 0),
+            ("GREEN",    0, 255, 0),
+            ("BLUE",     0, 0, 255),
+            ("WHITE",   255, 255, 255),
+            ("OFF", 0, 0, 0)
         ]
 
         for name, r, g, b in colors:
-            print(f"\n[ENVIANDO VIA USB] Cor: {name} (R:{r}, G:{g}, B:{b})...")
+            print(f"\n[SENDING OVER USB] Color: {name} (R:{r}, G:{g}, B:{b})...")
             success = send_rgb_feature_report(handle, r, g, b)
             if success:
-                print(f" -> [SUCESSO] Feature Report ID 8 aceito e transmitido via USB!")
+                print(f" -> [SUCCESS] Feature Report ID 8 accepted and sent over USB!")
             else:
                 err = kernel32.GetLastError()
-                print(f" -> [ERRO] HidD_SetFeature falhou com o código Win32: {err}")
+                print(f" -> [ERROR] HidD_SetFeature failed with Win32 code: {err}")
 
             time.sleep(2)
 
         print("\n==========================================================")
-        print("  TESTE DE INSTRUMENTAÇÃO CONCLUÍDO COM SUCESSO TOTAL!")
+        print("  TEST FINISHED SUCCESSFULLY!")
         print("==========================================================")
 
     finally:

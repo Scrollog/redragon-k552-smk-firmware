@@ -128,9 +128,9 @@ def find_keyboard_rgb_node(target_vid=0x1209, target_pid=0x5552):
     # Prioritize col02 (RGB Feature Collection)
     for p in candidate_paths:
         if "col02" in p.lower():
-            return p, "col02 (Coleção de RGB)"
+            return p, "col02 (RGB collection)"
     if candidate_paths:
-        return candidate_paths[0], "Nó genérico"
+        return candidate_paths[0], "Generic node"
     return None, None
 
 def send_rgb_feature_report(handle, r, g, b, led_count=96):
@@ -150,16 +150,16 @@ def send_rgb_feature_report(handle, r, g, b, led_count=96):
 
 def main():
     print("==========================================================")
-    print("  INSTRUMENTAÇÃO DE TESTE RGB - TECLADO SMK / REDRAGON (v4)")
+    print("  RGB TEST TOOL - SMK / REDRAGON KEYBOARD (v4)")
     print("==========================================================")
-    print("Localizando nó de iluminação RGB do teclado (VID 0x1209 / PID 0x5552)...")
+    print("Looking for the keyboard RGB lighting node (VID 0x1209 / PID 0x5552)...")
 
     path, label = find_keyboard_rgb_node()
     if not path:
-        print("\n[ERRO] Dispositivo não encontrado. Grave o firmware primeiro e reconecte o cabo!")
+        print("\n[ERROR] Device not found. Flash the firmware first and reconnect the cable!")
         sys.exit(1)
 
-    print(f"\n[SUCESSO] Teclado localizado! ({label})")
+    print(f"\n[SUCCESS] Keyboard found! ({label})")
     print(f"Path: {path}\n")
 
     handle = kernel32.CreateFileW(
@@ -173,25 +173,25 @@ def main():
     )
 
     if not handle or handle == INVALID_HANDLE_VALUE:
-        print("[ERRO] Falha ao abrir o handle do dispositivo.")
+        print("[ERROR] Failed to open the device handle.")
         sys.exit(1)
         
-    print("Comandos:")
-    print("  [r0] -> Acender apenas a LINHA 0 (F1-F12) em VERDE")
-    print("  [r1] -> Acender apenas a LINHA 1 (Números) em VERDE")
-    print("  [r2] -> Acender apenas a LINHA 2 (QWERTY) em VERDE")
-    print("  [r3] -> Acender apenas a LINHA 3 (ASDF) em VERDE")
-    print("  [r4] -> Acender apenas a LINHA 4 (ZXCV) em VERDE")
-    print("  [r5] -> Acender apenas a LINHA 5 (Espaço) em VERDE")
-    print("  [c0] -> Acender apenas a COLUNA 0 (Esc, Tab, Caps) em VERMELHO")
-    print("  [all] -> Acender TECLADO INTEIRO em BRANCO")
-    print("  [off] -> Apagar todos os LEDs")
-    print("  [q]   -> Sair")
+    print("Commands:")
+    print("  [r0] -> Light only ROW 0 (F1-F12) in GREEN")
+    print("  [r1] -> Light only ROW 1 (Numbers) in GREEN")
+    print("  [r2] -> Light only ROW 2 (QWERTY) in GREEN")
+    print("  [r3] -> Light only ROW 3 (ASDF) in GREEN")
+    print("  [r4] -> Light only ROW 4 (ZXCV) in GREEN")
+    print("  [r5] -> Light only ROW 5 (Space) in GREEN")
+    print("  [c0] -> Light only COLUMN 0 (Esc, Tab, Caps) in RED")
+    print("  [all] -> Light the WHOLE KEYBOARD in WHITE")
+    print("  [off] -> Turn off all LEDs")
+    print("  [q]   -> Quit")
     print("==========================================================\n")
 
     while True:
         try:
-            cmd = input("Digite o comando: ").strip().lower()
+            cmd = input("Type the command: ").strip().lower()
         except (KeyboardInterrupt, EOFError):
             break
             
@@ -205,27 +205,27 @@ def main():
 
         if cmd == 'all':
             for i in range(288): buffer[i+1] = 255
-            print("  Enviando BRANCO TOTAL...")
+            print("  Sending FULL WHITE...")
         elif cmd.startswith('r') and cmd[1:].isdigit():
             row = int(cmd[1:])
             if 0 <= row <= 5:
                 start = 1 + row * 48
                 for col in range(16):
                     buffer[start + 16 + col] = 255 # Green
-                print(f"  Acendendo VERDE na LINHA {row}...")
+                print(f"  Lighting GREEN on ROW {row}...")
         elif cmd.startswith('c') and cmd[1:].isdigit():
             col = int(cmd[1:])
             if 0 <= col <= 15:
                 for row in range(6):
                     buffer[1 + row * 48 + col] = 255 # Red
-                print(f"  Acendendo VERMELHO na COLUNA {col}...")
+                print(f"  Lighting RED on COLUMN {col}...")
         elif cmd == 'off':
-            print("  Apagando todos os LEDs...")
+            print("  Turning off all LEDs...")
 
         if hid.HidD_SetFeature(handle, ctypes.byref(buffer), REPORT_SIZE):
-            print("  -> [SUCESSO] Pacote USB enviado!")
+            print("  -> [SUCCESS] USB packet sent!")
         else:
-            print("  -> [ERRO] O Windows bloqueou o envio ou o teclado não aceitou.")
+            print("  -> [ERROR] Windows blocked the packet or the keyboard did not accept it.")
 
     kernel32.CloseHandle(handle)
 

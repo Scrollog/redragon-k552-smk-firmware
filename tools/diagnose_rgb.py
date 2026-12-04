@@ -112,34 +112,34 @@ def all_off(handle):
 
 def main():
     print("=" * 60)
-    print("  DIAGNÓSTICO DE CATODOS RGB — K552 TKL")
-    print("  Testa UMA fileira, UMA cor por vez")
+    print("  RGB CATHODE DIAGNOSTICS - K552 TKL")
+    print("  Tests ONE row, ONE color at a time")
     print("=" * 60)
 
     path, label = find_keyboard_rgb_node()
     if not path:
-        print("[ERRO] Teclado não encontrado!")
+        print("[ERROR] Keyboard not found!")
         sys.exit(1)
-    print(f"[OK] Teclado encontrado ({label})\n")
+    print(f"[OK] Keyboard found ({label})\n")
 
     handle = open_handle(path)
     if not handle or handle == INVALID_HANDLE_VALUE:
-        print("[ERRO] Não foi possível abrir o handle HID.")
+        print("[ERROR] Could not open the HID handle.")
         sys.exit(1)
 
-    color_names = ["Vermelho (R)", "Verde (G)", "Azul (B)"]
+    color_names = ["Red (R)", "Green (G)", "Blue (B)"]
     row_names   = [
-        "Fileira 0 — F1..F12 (topo)",
-        "Fileira 1 — 1..0 Números",
-        "Fileira 2 — QWERTY",
-        "Fileira 3 — ASDF",
-        "Fileira 4 — ZXCV / Shift",
-        "Fileira 5 — Espaço (baixo)",
+        "Row 0 - F1..F12 (top)",
+        "Row 1 - 1..0 Numbers",
+        "Row 2 - QWERTY",
+        "Row 3 - ASDF",
+        "Row 4 - ZXCV / Shift",
+        "Row 5 - Space (bottom)",
     ]
 
-    print("Comandos:")
-    print("  Enter     -> próximo teste")
-    print("  'q'       -> sair\n")
+    print("Commands:")
+    print("  Enter     -> next test")
+    print("  'q'       -> quit\n")
 
     tests = []
     for row in range(6):
@@ -152,16 +152,16 @@ def main():
         data = make_frame(row, ch)
         ok = send_raw(handle, data)
         label_str = f"{row_names[row]} | {color_names[ch]}"
-        status = "OK" if ok else "FALHA"
-        print(f"[{status}] Acendendo: {label_str}")
-        print(f"       Qual fileira física acendeu e com qual cor?")
+        status = "OK" if ok else "FAILED"
+        print(f"[{status}] Lighting: {label_str}")
+        print(f"       Which physical row lit up, and in which color?")
         resp = input("       > ").strip().lower()
         if resp == 'q':
             break
 
     all_off(handle)
     kernel32.CloseHandle(handle)
-    print("\nDiagnóstico encerrado.")
+    print("\nDiagnostics finished.")
 
 if __name__ == "__main__":
     main()

@@ -7,10 +7,10 @@ VENDOR_ID = 0x1209
 PRODUCT_ID = 0x5552
 
 def find_device():
-    print(f"Procurando teclado no modo diagnóstico (VID:0x{VENDOR_ID:04x} PID:0x{PRODUCT_ID:04x})...")
+    print(f"Looking for the keyboard in diagnostic mode (VID:0x{VENDOR_ID:04x} PID:0x{PRODUCT_ID:04x})...")
     devices = hid.enumerate(VENDOR_ID, PRODUCT_ID)
     if not devices:
-        print("ERRO: Teclado não encontrado. Grave o firmware probe primeiro!")
+        print("ERROR: Keyboard not found. Flash the probe firmware first!")
         sys.exit(1)
     
     for d in devices:
@@ -18,7 +18,7 @@ def find_device():
             try:
                 h = hid.device()
                 h.open_path(d['path'])
-                print("Teclado pronto para diagnóstico preciso!\n")
+                print("Keyboard ready for precise diagnostics!\n")
                 return h
             except Exception:
                 pass
@@ -49,16 +49,16 @@ def main():
             pins.append((f"P{port}.{bit}", port, bit))
 
     print("==========================================================================")
-    print("        FERRAMENTA DE PRECISÃO INTERATIVA DE PINOS (SH68F90A)")
+    print("        INTERACTIVE PRECISION PIN TOOL (SH68F90A)")
     print("==========================================================================")
-    print("Comandos do Teclado (digite no terminal):")
-    print("  [n] -> Próximo Pino")
-    print("  [p] -> Pino Anterior")
-    print("  [1] -> Testar Pino em GND (Active-LOW)")
-    print("  [2] -> Testar Pino em 5V  (Active-HIGH)")
-    print("  [0] -> Desligar Pino")
-    print("  [s] -> Salvar nome para este pino (ex: 'Linha F1-F12 Verde')")
-    print("  [q] -> Sair")
+    print("Keyboard commands (type in the terminal):")
+    print("  [n] -> Next pin")
+    print("  [p] -> Previous pin")
+    print("  [1] -> Test pin at GND (Active-LOW)")
+    print("  [2] -> Test pin at 5V  (Active-HIGH)")
+    print("  [0] -> Turn pin off")
+    print("  [s] -> Save a name for this pin (e.g. 'Row F1-F12 Green')")
+    print("  [q] -> Quit")
     print("==========================================================================\n")
 
     idx = 0
@@ -66,8 +66,8 @@ def main():
 
     while True:
         name, port, bit = pins[idx]
-        print(f"\n---> [PINO {idx+1}/{len(pins)}]: {name} (Port {port}, Bit {bit})")
-        cmd = input("Ação [n=Próximo, p=Anterior, 1=GND, 2=5V, s=Salvar, q=Sair]: ").strip().lower()
+        print(f"\n---> [PIN {idx+1}/{len(pins)}]: {name} (Port {port}, Bit {bit})")
+        cmd = input("Action [n=Next, p=Previous, 1=GND, 2=5V, s=Save, q=Quit]: ").strip().lower()
 
         if cmd == 'n' or cmd == '':
             set_pin_state(dev, 0, 0, 2) # Off
@@ -85,10 +85,10 @@ def main():
             print(f"  Turning {name} OFF...")
             set_pin_state(dev, 0, 0, 2)
         elif cmd == 's':
-            label = input(f"Digite o nome da função que acendeu para [{name}]: ").strip()
+            label = input(f"Type the name of the function that lit up for [{name}]: ").strip()
             if label:
                 saved_map[name] = label
-                print(f"  Mapeado com sucesso: {name} ===> {label}")
+                print(f"  Mapped: {name} ===> {label}")
         elif cmd == 'q':
             set_pin_state(dev, 0, 0, 2)
             break
@@ -96,7 +96,7 @@ def main():
     dev.close()
     
     print("\n==========================================================")
-    print("             RESULTADO FINAL DO MAPEAMENTO")
+    print("             FINAL MAPPING RESULT")
     print("==========================================================")
     for p, l in saved_map.items():
         print(f"  {p:<12} ===> {l}")

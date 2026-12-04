@@ -6,8 +6,8 @@ import queue
 try:
     import keyboard
 except ImportError:
-    print("[ERRO] A biblioteca 'keyboard' não foi encontrada.")
-    print("O instalador automático deve ter rodado, mas se falhou, digite:")
+    print("[ERROR] The 'keyboard' library was not found.")
+    print("The automatic installer should have run, but if it failed, type:")
     print("  pip install keyboard")
     sys.exit(1)
 
@@ -134,9 +134,9 @@ def find_keyboard_rgb_node(target_vid=0x1209, target_pid=0x5552):
 
     for p in candidate_paths:
         if "col02" in p.lower():
-            return p, "col02 (Coleção de RGB)"
+            return p, "col02 (RGB collection)"
     if candidate_paths:
-        return candidate_paths[0], "Nó genérico"
+        return candidate_paths[0], "Generic node"
     return None, None
 
 def send_led_state(handle, row, col, r, g, b):
@@ -155,12 +155,12 @@ def send_led_state(handle, row, col, r, g, b):
 
 def main():
     print("==========================================================")
-    print("      MAPEADOR 'BATE-TOUPEIRA' (WHACK-A-MOLE) DE LEDS")
+    print("      WHACK-A-MOLE LED MAPPER")
     print("==========================================================")
     
     path, label = find_keyboard_rgb_node()
     if not path:
-        print("\n[ERRO] Dispositivo não encontrado.")
+        print("\n[ERROR] Device not found.")
         sys.exit(1)
 
     handle = kernel32.CreateFileW(
@@ -174,19 +174,19 @@ def main():
     )
 
     if not handle or handle == INVALID_HANDLE_VALUE:
-        print("[ERRO] Falha ao abrir o handle do dispositivo.")
+        print("[ERROR] Failed to open the device handle.")
         sys.exit(1)
 
-    print("\nINSTRUÇÕES:")
-    print("1. O script vai acender um LED de cada vez.")
-    print("2. Assim que um LED acender, BASTA PRESSIONAR A TECLA que acendeu!")
-    print("3. O script detecta a tecla sozinho e já pula pro próximo LED.")
-    print("4. Se acender um LED vazio (buraco sem tecla), NÃO FAÇA NADA. Ele pulará sozinho após 3 segundos.")
-    print("5. Para PARAR a qualquer momento, aperte ESC várias vezes seguidas ou feche a janela.")
+    print("\nINSTRUCTIONS:")
+    print("1. The script lights one LED at a time.")
+    print("2. As soon as an LED lights up, JUST PRESS THE KEY that lit up!")
+    print("3. The script detects the key by itself and moves on to the next LED.")
+    print("4. If an empty LED lights up (a hole with no key), DO NOTHING. It moves on by itself after 3 seconds.")
+    print("5. To STOP at any time, press ESC several times in a row or close the window.")
     print("==========================================================\n")
     
-    input("Pressione ENTER aqui no terminal para começar...")
-    print("\nIniciando em 3 segundos...")
+    input("Press ENTER here in the terminal to start...")
+    print("\nStarting in 3 seconds...")
     time.sleep(3)
 
     key_queue = queue.Queue()
@@ -195,40 +195,40 @@ def main():
         if event.event_type == keyboard.KEY_DOWN:
             key_queue.put(event.name)
 
-    # Inicia a captura global do teclado
+    # Start the global keyboard capture
     keyboard.hook(on_key_event)
 
     leds = [(r, c) for r in range(6) for c in range(16)]
     mapping = {}
 
     for row, col in leds:
-        # Apaga o buffer anterior e acende só o atual
+        # Clear the previous buffer and light only the current one
         send_led_state(handle, row, col, 255, 255, 255)
         
-        print(f"[{row},{col}] LED Aceso! Aperte a tecla (ou espere 3s para pular)... ", end="", flush=True)
+        print(f"[{row},{col}] LED lit! Press the key (or wait 3s to skip)... ", end="", flush=True)
         
-        # Limpa eventos antigos da fila (debounce/teclas que o usuario apertou sem querer antes)
+        # Clear old events from the queue (debounce/keys the user pressed by accident before)
         while not key_queue.empty():
             key_queue.get()
             
         mapped_key = None
         try:
-            # Espera até 3.5 segundos por uma tecla
+            # Wait up to 3.5 seconds for a key
             mapped_key = key_queue.get(timeout=3.5)
         except queue.Empty:
             pass # Timeout!
 
         if mapped_key:
             if mapped_key == "esc":
-                print("\n[!] ESC pressionado. Encerrando mapeamento prematuramente.")
+                print("\n[!] ESC pressed. Ending the mapping early.")
                 break
             
-            print(f"OK! Tecla [{mapped_key.upper()}] mapeada.")
+            print(f"OK! Key [{mapped_key.upper()}] mapped.")
             mapping[(row, col)] = mapped_key
-            # Pequeno debounce para nao capturar o "release" ou segurada de dedo
+            # Small debounce so the release or a held finger is not captured
             time.sleep(0.15) 
         else:
-            print("PULADO (Nenhuma tecla física conectada a este LED)")
+            print("SKIPPED (No physical key connected to this LED)")
             time.sleep(0.1)
 
     keyboard.unhook_all()
@@ -236,23 +236,23 @@ def main():
     kernel32.CloseHandle(handle)
     
     print("\n==========================================================")
-    print("             RESULTADO FINAL DO MAPEAMENTO")
+    print("             FINAL MAPPING RESULT")
     print("==========================================================")
     
-    out_file = "matriz_whack_a_mole.txt"
+    out_file = "whack_a_mole_matrix.txt"
     try:
         with open(out_file, "w", encoding="utf-8") as f:
-            f.write("Row | Col | Tecla\n")
+            f.write("Row | Col | Key\n")
             f.write("-" * 30 + "\n")
             for (r, c), key in sorted(mapping.items()):
                 line = f" {r}  | {c:<2}  | {key.upper()}"
                 print(line)
                 f.write(line + "\n")
         print("==========================================================")
-        print(f"Mapeamento salvo com sucesso em: {out_file}")
-        print("Agora é só copiar essas coordenadas para o firmware do teclado!")
+        print(f"Mapping saved to: {out_file}")
+        print("Now just copy these coordinates to the keyboard firmware!")
     except Exception as e:
-        print("Erro ao salvar arquivo:", e)
+        print("Error saving the file:", e)
 
 if __name__ == "__main__":
     main()

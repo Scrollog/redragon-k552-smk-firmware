@@ -49,11 +49,11 @@ extern __xdata uint8_t          app_rx[];
 extern volatile __xdata uint8_t app_rx_pending;
 #endif
 
-// Copia usada SOMENTE dentro da interrupcao USB. O memcpy da biblioteca guarda
-// ponteiros em memoria fixa (area de overlay) que tambem e usada pelo loop
-// principal; se a ISR o chamasse no meio de uma montagem de report, as teclas
-// enviadas podiam sair trocadas. Aqui os parametros ficam em __xdata proprio e
-// nooverlay impede o compilador de usar a area dividida.
+// Copy used ONLY inside the USB interrupt. The library memcpy keeps pointers in fixed
+// memory (overlay area) that the main loop also uses; if the ISR called it in
+// the middle of building a report, the keys sent could
+// come out wrong. Here the parameters live in their own __xdata and
+// nooverlay stops the compiler from using the shared area.
 static __xdata uint8_t *__xdata isr_copy_dst;
 static const uint8_t *__xdata   isr_copy_src;
 static __xdata uint16_t         isr_copy_len;
@@ -157,7 +157,7 @@ const uint8_t hid_report_desc_extra[] = {
     HID_RI_END_COLLECTION(0),
 
     HID_RI_USAGE_PAGE(8, 0x0c),           // Consumer
-    HID_RI_USAGE(8, 0x01),                // Consumer Control (midia, volume, calculadora...)
+    HID_RI_USAGE(8, 0x01),                // Consumer Control (media, volume, calculator...)
     HID_RI_COLLECTION(8, 0x01),           // Application
         HID_RI_REPORT_ID(8, REPORT_ID_CONSUMER),
         HID_RI_USAGE_MINIMUM(8, 0x00),
@@ -170,7 +170,7 @@ const uint8_t hid_report_desc_extra[] = {
     HID_RI_END_COLLECTION(0),
 
 #ifdef KB_APP_PROTOCOL
-    HID_RI_USAGE_PAGE(16, 0xff55),        // Vendor (aplicativo de configuracao)
+    HID_RI_USAGE_PAGE(16, 0xff55),        // Vendor (configuration app)
     HID_RI_USAGE(8, 0x01),
     HID_RI_COLLECTION(8, 0x01),           // Application
         HID_RI_REPORT_ID(8, REPORT_ID_APP),
@@ -1051,7 +1051,7 @@ static void usb_get_descriptor_handler(__xdata struct usb_req_setup *req)
     uint16_t __xdata received_length = req->wLength;
     // truncate data to the allowed lengths received from the host
     length = (received_length < length) ? received_length : length;
-    // atribuicao direta: o 2o parametro de uma funcao folha cairia na area de overlay
+    // direct assignment: the 2nd parameter of a leaf function would land in the overlay area
     ep0_xfer_src        = addr;
     ep0_xfer_bytes_left = length;
     step_ep0_in_xfer();
@@ -1160,12 +1160,12 @@ static void usb_ep2_out_irq()
 
     uint16_t remaining = RGB_REPORT_SIZE - rgb_rx_offset;
     uint8_t src_offset = 0;
-    __bit   last_packet = (pkt_len < EP2_BUF_SIZE); // pacote curto = fim da transferencia
+    __bit   last_packet = (pkt_len < EP2_BUF_SIZE); // short packet = end of the transfer
 
     if (rgb_rx_offset == 0) {
 #ifdef KB_APP_PROTOCOL
         if (EP2_OUT_BUF[0] == REPORT_ID_APP) {
-            // um pedido por vez: o loop principal zera app_rx_pending ao responder
+            // one request at a time: the main loop clears app_rx_pending when it replies
             if (!app_rx_pending && pkt_len == APP_REPORT_SIZE) {
                 ISR_COPY(app_rx, EP2_OUT_BUF, APP_REPORT_SIZE);
                 app_rx_pending = 1;
@@ -1192,7 +1192,7 @@ static void usb_ep2_out_irq()
         host_rgb_pending = 1;
         rgb_rx_offset = 0;
     } else if (last_packet) {
-        rgb_rx_offset = 0; // quadro cortado no meio: recomeca no proximo
+        rgb_rx_offset = 0; // frame cut in the middle: restart at the next one
     }
 }
 

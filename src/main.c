@@ -37,24 +37,24 @@ void init()
     keyboard_init();
     usb_init();
 
-    // Prioridades de interrupcao (IEN1/IPH1/IPL1: bit0=USB, bit1=PWM0, bit6=UART).
-    // Prioridade = (IPH<<1)|IPL, 0=menor..3=maior.
+    // Interrupt priorities (IEN1/IPH1/IPL1: bit0=USB, bit1=PWM0, bit6=UART).
+    // Priority = (IPH<<1)|IPL, 0=lowest..3=highest.
     //
-    // A PWM0 dispara o refresh multiplexado dos LEDs (e o scan da matriz). Ela
-    // PRECISA ter prioridade maior que a USB; caso contrario o tráfego USB (ex.:
-    // ~2300 pacotes/s do SignalRGB no EP0) atrasa a ISR do PWM em momentos
-    // variaveis e o brilho dos LEDs fica instavel/piscando.
+    // PWM0 triggers the multiplexed LED refresh (and the matrix scan). It MUST
+    // have a higher priority than USB; otherwise the USB traffic (e.g.
+    // ~2300 packets/s from SignalRGB on EP0) delays the PWM ISR at varying
+    // moments and the LED brightness becomes unstable/flickers.
 
-    // PWM0 (bit1) -> prioridade 3 (maxima)
+    // PWM0 (bit1) -> priority 3 (highest)
     IPH1 |= (1 << 1);
     IPL1 |= (1 << 1);
 
-    // USB (bit0) -> prioridade 2
+    // USB (bit0) -> priority 2
     IPH1 |= (1 << 0);
     IPL1 &= ~(1 << 0);
 
 #if DEBUG == 1
-    // UART (bit6) -> prioridade 1 (console de debug, abaixo da USB)
+    // UART (bit6) -> priority 1 (debug console, below USB)
     IPH1 &= ~(1 << 6);
     IPL1 |= (1 << 6);
 #endif
@@ -95,8 +95,8 @@ void main()
 
         matrix_task();
 
-        // desempacota frames RGB do host fora da ISR do scan/refresh (evita
-        // flicker causado por uma interrupcao longa demais a cada frame)
+        // unpacks host RGB frames outside the scan/refresh ISR (avoids
+        // flicker caused by an interrupt that runs too long on every frame)
         indicators_task();
 
 #if DEBUG == 1

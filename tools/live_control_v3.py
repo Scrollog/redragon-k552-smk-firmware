@@ -91,7 +91,7 @@ def find_keyboard_rgb_node(target_vid=0x1209, target_pid=0x5552):
 def send_frame(path, frame_bytes):
     handle = kernel32.CreateFileW(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, 0, None)
     if not handle or handle == INVALID_HANDLE_VALUE:
-        print("  [Erro] Falha ao abrir o handle do dispositivo.")
+        print("  [Error] Failed to open the device handle.")
         return False
         
     REPORT_ID = 8
@@ -105,39 +105,39 @@ def send_frame(path, frame_bytes):
     kernel32.CloseHandle(handle)
     
     if success:
-        print(f"  [HID SetFeature]: enviado 289 bytes via win32api!")
+        print(f"  [HID SetFeature]: sent 289 bytes via win32api!")
         return True
     else:
-        print("  [Erro] Falha ao enviar o pacote!")
+        print("  [Error] Failed to send the packet!")
         return False
 
 def main():
-    print("Buscando teclado SMK USB HID via nativo...")
+    print("Looking for the SMK USB HID keyboard (native)...")
     path = find_keyboard_rgb_node()
     if not path:
-        print("ERRO: Teclado não encontrado!")
+        print("ERROR: Keyboard not found!")
         sys.exit(1)
         
-    print(f"  -> Conectado com sucesso!\n  Path: {path}\n")
+    print(f"  -> Connected!\n  Path: {path}\n")
     print("==========================================================================")
-    print("       INSTRUMENTAÇÃO DE ILUMINAÇÃO EM TEMPO REAL VIA PYTHON (V3)")
+    print("       REAL-TIME LIGHTING CONTROL WITH PYTHON (V3)")
     print("==========================================================================")
-    print("Comandos:")
-    print("  [r0] -> Acender apenas a LINHA 0 (F1-F12) em VERDE")
-    print("  [r1] -> Acender apenas a LINHA 1 (Números) em VERDE")
-    print("  [r2] -> Acender apenas a LINHA 2 (QWERTY) em VERDE")
-    print("  [r3] -> Acender apenas a LINHA 3 (ASDF) em VERDE")
-    print("  [r4] -> Acender apenas a LINHA 4 (ZXCV) em VERDE")
-    print("  [r5] -> Acender apenas a LINHA 5 (Espaço) em VERDE")
-    print("  [c0] -> Acender apenas a COLUNA 0 (Esc, Tab, Caps) em VERMELHO")
-    print("  [all] -> Acender TECLADO INTEIRO em BRANCO")
-    print("  [off] -> Apagar todos os LEDs")
-    print("  [q]   -> Sair")
+    print("Commands:")
+    print("  [r0] -> Light only ROW 0 (F1-F12) in GREEN")
+    print("  [r1] -> Light only ROW 1 (Numbers) in GREEN")
+    print("  [r2] -> Light only ROW 2 (QWERTY) in GREEN")
+    print("  [r3] -> Light only ROW 3 (ASDF) in GREEN")
+    print("  [r4] -> Light only ROW 4 (ZXCV) in GREEN")
+    print("  [r5] -> Light only ROW 5 (Space) in GREEN")
+    print("  [c0] -> Light only COLUMN 0 (Esc, Tab, Caps) in RED")
+    print("  [all] -> Light the WHOLE KEYBOARD in WHITE")
+    print("  [off] -> Turn off all LEDs")
+    print("  [q]   -> Quit")
     print("==========================================================================\n")
 
     while True:
         try:
-            cmd = input("Digite o comando (r0, r1, r2, r3, r4, r5, c0, all, off): ").strip().lower()
+            cmd = input("Type the command (r0, r1, r2, r3, r4, r5, c0, all, off): ").strip().lower()
         except (KeyboardInterrupt, EOFError):
             break
 
@@ -148,10 +148,10 @@ def main():
             break
         elif cmd == 'off':
             send_frame(path, [0] * 288)
-            print("  Todos os LEDs desligados.")
+            print("  All LEDs off.")
         elif cmd == 'all':
             send_frame(path, [255] * 288)
-            print("  Enviando BRANCO TOTAL para todas as 6 linhas x 16 colunas...")
+            print("  Sending FULL WHITE to all 6 rows x 16 columns...")
         elif cmd.startswith('r') and cmd[1:].isdigit():
             row_idx = int(cmd[1:])
             if 0 <= row_idx <= 5:
@@ -159,7 +159,7 @@ def main():
                 for col in range(16):
                     frame[start_byte + col] = 255 # Green 100%
                 send_frame(path, frame)
-                print(f"  Acendendo canal VERDE da LINHA {row_idx} (bytes {start_byte} a {start_byte+15})...")
+                print(f"  Lighting GREEN channel of ROW {row_idx} (bytes {start_byte} a {start_byte+15})...")
         elif cmd.startswith('c') and cmd[1:].isdigit():
             col_idx = int(cmd[1:])
             if 0 <= col_idx <= 15:
@@ -167,7 +167,7 @@ def main():
                     base = row * 48 + col_idx
                     frame[base + 16] = 255 # Red channel
                 send_frame(path, frame)
-                print(f"  Acendendo canal VERMELHO da COLUNA {col_idx} em todas as linhas...")
+                print(f"  Lighting RED channel of COLUMN {col_idx} on all rows...")
 
 if __name__ == "__main__":
     main()

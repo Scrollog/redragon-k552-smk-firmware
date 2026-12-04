@@ -16,8 +16,8 @@ typedef struct {
     uint8_t ul_effect;
     uint8_t ul_brightness;
     uint8_t ul_speed;
-    uint8_t led_power; // 1 = LEDs ligados
-    uint8_t led_r;     // cor do efeito solido
+    uint8_t led_power; // 1 = LEDs on
+    uint8_t led_r;     // color of the solid effect
     uint8_t led_g;
     uint8_t led_b;
 } user_settings_t;
@@ -31,8 +31,8 @@ void settings_load(void);
 // Persists the current `user_settings` (no-op if it already matches what's stored).
 void settings_save(void);
 
-// Marca que os ajustes mudaram; settings_task() grava so depois de uns segundos sem
-// novas mudancas, para nao gastar a flash a cada toque de tecla.
+// Marks the settings as changed; settings_task() saves only after a few seconds without
+// new changes, so the flash is not worn on every key press.
 void settings_touch(void);
-void settings_task(uint8_t tick); // tick: contador de varreduras (~4,5 ms)
-void settings_flush(void);        // grava agora se houver mudanca pendente
+void settings_task(uint8_t tick); // tick: scan counter (~4.5 ms)
+void settings_flush(void);        // saves now if there is a pending change

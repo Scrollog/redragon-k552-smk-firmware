@@ -47,7 +47,7 @@ def main():
     dev_interface_data.cbSize = ctypes.sizeof(SP_DEVICE_INTERFACE_DATA)
 
     index = 0
-    print("Dispositivos HID conectados:")
+    print("Connected HID devices:")
     print("--------------------------------------------------")
 
     while setupapi.SetupDiEnumDeviceInterfaces(device_info_set, None, ctypes.byref(hid_guid), index, ctypes.byref(dev_interface_data)):
@@ -76,7 +76,7 @@ def main():
                     attr = HIDD_ATTRIBUTES()
                     attr.Size = ctypes.sizeof(HIDD_ATTRIBUTES)
                     if hid.HidD_GetAttributes(handle, ctypes.byref(attr)):
-                        print(f"VID: 0x{attr.VendorID:04X} | PID: 0x{attr.ProductID:04X} (sem write) | Path: {path}")
+                        print(f"VID: 0x{attr.VendorID:04X} | PID: 0x{attr.ProductID:04X} (no write) | Path: {path}")
                     kernel32.CloseHandle(handle)
 
     setupapi.SetupDiDestroyDeviceInfoList(device_info_set)

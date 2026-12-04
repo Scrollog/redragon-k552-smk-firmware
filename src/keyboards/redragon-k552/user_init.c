@@ -39,15 +39,15 @@ void user_gpio_init()
 
     DRVCON = 0;
 
-    // Port 0: R1G(P0_4), R1B(P0_3), R3G(P0_2) — P0_0/P0_1 reservados para USB
+    // Port 0: R1G(P0_4), R1B(P0_3), R3G(P0_2) - P0_0/P0_1 reserved for USB
     P0CR = (uint8_t)(RGB_R3G_P0_2 | RGB_R1B_P0_3 | RGB_R1G_P0_4);
-    // Port 1: KB_C15 (P1_5) e KB_C16 (P1_4)
+    // Port 1: KB_C15 (P1_5) and KB_C16 (P1_4)
     P1CR = (uint8_t)(KB_C15_P1_5 | KB_C16_P1_4);
     P2CR = (uint8_t)(KB_C14_P2_0 | KB_C13_P2_1 | KB_C12_P2_2 | KB_C11_P2_3 | KB_C10_P2_4 | KB_C9_P2_5);
     P3CR = (uint8_t)(KB_C8_P3_0 | KB_C7_P3_1 | KB_C6_P3_2 | KB_C5_P3_3 | KB_C4_P3_4 | KB_C3_P3_5);
     // Port 4: R0B(P4_0), R0G(P4_1), R5G(P4_3), R5B(P4_4), R4G(P4_5), R4B(P4_6)
     P4CR = (uint8_t)(RGB_R0B_P4_0 | RGB_R0G_P4_1 | RGB_R5G_P4_3 | RGB_R5B_P4_4 | RGB_R4G_P4_5 | RGB_R4B_P4_6);
-    // Port 5: colunas C0-C2, R3B(P5_7)
+    // Port 5: columns C0-C2, R3B(P5_7)
     P5CR = (uint8_t)(KB_C0_P5_0 | KB_C1_P5_1 | KB_C2_P5_2 | RGB_R3B_P5_7);
     // Port 6: R0R(P6_0) R1R(P6_1) R2R(P6_2) R3R(P6_3) R4R(P6_4) R5R(P6_5) R2B(P6_6) R2G(P6_7)
     P6CR = (uint8_t)(RGB_R0R_P6_0 | RGB_R1R_P6_1 | RGB_R2R_P6_2 | RGB_R3R_P6_3 | RGB_R4R_P6_4 | RGB_R5R_P6_5 | RGB_R2B_P6_6 | RGB_R2G_P6_7);

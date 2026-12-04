@@ -125,9 +125,9 @@ def find_keyboard_rgb_node(target_vid=0x1209, target_pid=0x5552):
 
     for p in candidate_paths:
         if "col02" in p.lower():
-            return p, "col02 (Coleção de RGB)"
+            return p, "col02 (RGB collection)"
     if candidate_paths:
-        return candidate_paths[0], "Nó genérico"
+        return candidate_paths[0], "Generic node"
     return None, None
 
 def send_full_color(handle, r, g, b, num_rows=6, num_cols=16):
@@ -153,16 +153,16 @@ def send_full_color(handle, r, g, b, num_rows=6, num_cols=16):
 
 def main():
     print("==========================================================")
-    print("       TESTADOR DIRETO DE LEDS RGB (TODOS OS LEDS)")
+    print("       DIRECT RGB LED TESTER (ALL LEDS)")
     print("==========================================================")
-    print("Localizando o teclado K552 na USB...")
+    print("Looking for the K552 keyboard on USB...")
 
     path, label = find_keyboard_rgb_node()
     if not path:
-        print("\n[ERRO] Teclado não encontrado na USB. Verifique se o cabo está conectado!")
+        print("\n[ERROR] Keyboard not found on USB. Check that the cable is connected!")
         sys.exit(1)
 
-    print(f"\n[SUCESSO] Teclado encontrado! ({label})")
+    print(f"\n[SUCCESS] Keyboard found! ({label})")
 
     handle = kernel32.CreateFileW(
         path,
@@ -175,14 +175,14 @@ def main():
     )
 
     if not handle or handle == INVALID_HANDLE_VALUE:
-        print("[ERRO] Falha ao abrir conexão HID com o teclado.")
+        print("[ERROR] Failed to open the HID connection to the keyboard.")
         sys.exit(1)
 
-    print("\nEnviando comando para ACENDER TODOS OS LEDS (BRANCO TOTAL)...")
+    print("\nSending command to LIGHT ALL LEDS (FULL WHITE)...")
     if send_full_color(handle, 255, 255, 255):
-        print(" -> [SUCESSO COMPLETO!] Todos os LEDs das 6 fileiras devem ter acendido em BRANCO!\n")
+        print(" -> [COMPLETE SUCCESS!] All LEDs of the 6 rows should be lit in WHITE!\n")
     else:
-        print(" -> [FALHA] O Windows bloqueou o envio do pacote HID.\n")
+        print(" -> [FAILED] Windows blocked sending the HID packet.\n")
 
     kernel32.CloseHandle(handle)
 

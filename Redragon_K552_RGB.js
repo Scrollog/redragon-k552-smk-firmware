@@ -36,7 +36,7 @@ export function Initialize() {
     device.setSize([17, 6]);
     device.setControllableLeds(vLedNames, vLedPositions);
     device.setImageFromUrl(ImageUrl());
-    device.log("[REDRAGON K552] Plugin v1.4.1 inicializado! (Column-Corrected TKL com Swap)");
+    device.log("[REDRAGON K552] Plugin v1.4.1 initialized! (Column-Corrected TKL with Swap)");
 }
 
 export function Render() {
@@ -88,7 +88,7 @@ function sendReport(data) {
     if (typeof device.write === "function") {
         device.write(report, report.length);
     } else {
-        device.log("ERRO: SignalRGB não disponibiliza write() para este dispositivo!");
+        device.log("ERROR: SignalRGB does not provide write() for this device!");
     }
 }
 

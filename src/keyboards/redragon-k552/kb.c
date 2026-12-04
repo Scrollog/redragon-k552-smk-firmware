@@ -31,7 +31,7 @@ typedef struct {
 
 volatile __xdata user_keyboard_state_t user_keyboard_state;
 
-// Tecla Windows travada (Fn+Windows); volta destravada ao religar.
+// Windows key locked (Fn+Windows); unlocked again after a power cycle.
 static __xdata bool win_locked;
 static __xdata bool boot_check_done;
 
@@ -124,7 +124,7 @@ bool kb_process_record(uint16_t keycode, bool key_pressed)
     switch (keycode) {
         case KC_LEFT_GUI:
         case KC_RIGHT_GUI:
-            return !(win_locked && key_pressed); // soltar sempre passa
+            return !(win_locked && key_pressed); // releasing always passes
         case KB_WIN_LOCK:
             if (key_pressed) {
                 win_locked = !win_locked;
@@ -278,9 +278,9 @@ void kb_update()
 #endif
     ticks++;
 
-    // Segurar Backspace ao ligar o cabo: volta tudo ao padrao. Le a posicao fisica,
-    // entao funciona mesmo se o mapa de teclas tiver sido trocado por engano. Espera
-    // umas 40 varreduras (~0,2 s) para o filtro das teclas ja ter um resultado.
+    // Holding Backspace while plugging in the cable restores the defaults. It reads the
+    // physical position, so it works even if the keymap was changed by mistake. Waits for
+    // about 40 scans (~0.2 s) so the key filter already has a result.
     if (!boot_check_done && matrix_scan_count() >= 40) {
         boot_check_done = true;
         if (matrix_get_col(BOOT_RESET_COL) & (1 << BOOT_RESET_ROW)) {

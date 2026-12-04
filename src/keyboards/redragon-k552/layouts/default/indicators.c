@@ -15,8 +15,8 @@
 #define PWM_INT_ENABLE_BIT  (1 << 6)
 #define PWM_MODE_ENABLE_BIT (1 << 7)
 
-// TESTE A/B: com 1, o refresh de LED nao aciona nenhum sink/coluna (LEDs apagados).
-// Resultado: fantasmas PERSISTEM com LED off -> nao e o drive de LED. Religado.
+// A/B TEST: with 1, the LED refresh drives no sink/column (LEDs off).
+// Result: ghosts PERSIST with LEDs off -> it is not the LED drive. Turned back on.
 #define LED_DRIVE_DISABLE 0
 
 #define LED_ROWS MATRIX_ROWS
@@ -34,7 +34,7 @@
 
 #define LED_BRIGHTNESS_DEFAULT 255
 #define LED_BRIGHTNESS_STEP    32
-#define LED_BRIGHTNESS_MIN     31 // Fn+espaco apaga; a seta nunca chega ao escuro total
+#define LED_BRIGHTNESS_MIN     31 // Fn+space turns them off; the arrow never reaches full dark
 
 #define LED_DUTY(v) (uint16_t)(0x0400u - ((uint16_t)(v) << 2))
 
@@ -46,7 +46,7 @@ typedef enum {
     FX_HORIZONTAL,
     FX_VERTICAL,
     FX_SOLID,
-    FX_CUSTOM, // uma cor por tecla (app_colors)
+    FX_CUSTOM, // one color per key (app_colors)
     FX_COUNT
 } led_effect_t;
 
@@ -67,12 +67,12 @@ static __xdata uint8_t ul_phase;
 static __xdata uint8_t regen_row;
 static __xdata uint8_t regen_col;
 
-// Contador de passos da animacao: a ISR so incrementa regen_tick; o loop principal
-// so escreve regen_done. Cada variavel tem um unico escritor, sem corrida.
+// Animation step counter: the ISR only increments regen_tick; the main loop only
+// writes regen_done. Each variable has a single writer, so there is no race.
 static volatile __xdata uint8_t regen_tick;
 static __xdata uint8_t          regen_done;
 
-// limite por chamada, para nao atrasar a leitura das teclas no loop principal
+// limit per call, so key reading in the main loop is not delayed
 #define REGEN_MAX_PER_TASK 4
 
 #include "report.h"
@@ -82,8 +82,8 @@ volatile uint8_t host_rgb_pending = 0;
 __xdata volatile uint8_t host_rgb_active = 0;
 static __xdata uint16_t boot_ignore_rgb; // ~18 s immunity at boot (counts full scans)
 
-// Sem quadros do PC por ~5 s, o teclado volta ao efeito proprio. host_idle conta blocos
-// de 16 varreduras (~72 ms): a ISR soma, o loop principal zera (um byte cada).
+// After ~5 s without frames from the PC, the keyboard returns to its own effect. host_idle
+// counts blocks of 16 scans (~72 ms): the ISR adds, the main loop clears (one byte each).
 #define HOST_IDLE_LIMIT 70
 static volatile __xdata uint8_t host_idle;
 static __xdata uint8_t          host_idle_div;
@@ -108,7 +108,7 @@ void settings_defaults(void)
     user_settings.led_b          = 255;
 }
 
-// Corrige valores fora da faixa (flash antiga ou aplicativo).
+// Fixes out-of-range values (old flash or app).
 void settings_clamp(void)
 {
     if (user_settings.led_effect >= FX_COUNT) {
@@ -167,7 +167,7 @@ void indicators_start()
     indicators_pwm_enable();
 }
 
-// Fn+espaco
+// Fn+space
 void indicators_toggle()
 {
     user_settings.led_power = !user_settings.led_power;
@@ -293,20 +293,20 @@ void indicators_pre_update()
     P4 &= ~(RGB_R0B_P4_0 | RGB_R0G_P4_1 | RGB_R5G_P4_3 | RGB_R5B_P4_4 | RGB_R4G_P4_5 | RGB_R4B_P4_6);
     // P5: R3B(P5_7)
     P5 &= ~(RGB_R3B_P5_7);
-    // P6: todos os reds P6_0..P6_5 + P6_6(R2B) + P6_7(R2G)
+    // P6: all the reds P6_0..P6_5 + P6_6(R2B) + P6_7(R2G)
     P6 &= ~(RGB_R0R_P6_0 | RGB_R1R_P6_1 | RGB_R2R_P6_2 | RGB_R3R_P6_3 | RGB_R4R_P6_4 | RGB_R5R_P6_5 | RGB_R2B_P6_6 | RGB_R2G_P6_7);
 
     indicators_pwm_disable();
 }
 
-// Desempacota o frame RGB recebido do host (SignalRGB) do buffer de recepcao
-// para o framebuffer. E uma operacao pesada (102 iteracoes em __xdata) e roda no
-// LOOP PRINCIPAL, NAO na interrupcao do PWM. Se rodasse na ISR (como antes), a
-// cada frame (~60x/s) uma execucao da interrupcao ficava longa demais, atrasando
-// o refresh dos LEDs naquele instante -> flicker que varre as fileiras.
+// Unpacks the RGB frame received from the host (SignalRGB) from the receive buffer
+// to the framebuffer. It is a heavy operation (102 iterations in __xdata) and runs in
+// the MAIN LOOP, NOT in the PWM interrupt. When it ran in the ISR (as before), every
+// frame (~60x/s) made one interrupt run too long, delaying the LED refresh
+// at that instant -> flicker sweeping across the rows.
 //
-// Fica em funcao separada (folha) de proposito: assim as temporarias continuam na
-// area de overlay e nao gastam RAM interna, que esta no limite.
+// It is a separate (leaf) function on purpose: the temporaries stay in the
+// overlay area and use no internal RAM, which is almost full.
 static void led_unpack_host_frame()
 {
     __xdata uint8_t *src;
@@ -342,12 +342,12 @@ void indicators_task()
 
     led_unpack_host_frame();
     if (host_rgb_active && host_idle >= HOST_IDLE_LIMIT) {
-        host_rgb_active = 0; // o PC parou de mandar cores
+        host_rgb_active = 0; // the PC stopped sending colors
     }
 
-    // O calculo de cor usa __mulint, que guarda parametros em memoria fixa dividida
-    // com o codigo do loop principal (area de overlay). Dentro da ISR ele podia
-    // estragar o report de teclas; por isso roda SOMENTE aqui.
+    // The color math uses __mulint, which keeps parameters in fixed memory shared with the
+    // main loop code (overlay area). Inside the ISR it could corrupt
+    // the key report; that is why it runs ONLY here.
     while (budget-- && regen_done != regen_tick) {
         regen_done++;
         led_regen_one();
@@ -368,12 +368,12 @@ bool indicators_update_step(keyboard_state_t *keyboard, uint8_t current_step)
         }
     }
 
-    // pede um passo da animacao; o calculo roda em indicators_task()
+    // requests one animation step; the math runs in indicators_task()
     regen_tick++;
 
 #if defined(LED_DRIVE_DISABLE) && LED_DRIVE_DISABLE == 1
-    // TESTE A/B: nao aciona nenhum LED (nem sink nem coluna). O scan continua
-    // igual. Serve para confirmar se os fantasmas somem sem o drive de LED.
+    // A/B TEST: drives no LED (neither sink nor column). The scan stays the
+    // same. Used to check whether the ghosts go away without the LED drive.
     (void)0;
 #else
     if (led_row < LED_ROWS) {
@@ -622,7 +622,7 @@ static void led_set_columns()
     SET_PWM_DUTY_2(LED_PWM_C16, LED_DUTY(fb[16]));
 }
 
-// Apaga tudo antes de reiniciar (interrupcoes ja desligadas).
+// Turns everything off before restarting (interrupts already disabled).
 void indicators_blank(void)
 {
     indicators_pre_update();

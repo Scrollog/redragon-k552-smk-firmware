@@ -15,14 +15,14 @@
 #include <stdlib.h>
 #include <stdbool.h>
 
-// Diagnostico de fantasma: silencia o flood de "KEY:" no console (preservando o
-// atraso que corrige a sticky key) para o dump nao ser corrompido por overflow.
+// Ghost diagnostics: silences the "KEY:" flood on the console (keeping the delay
+// that fixes the sticky key) so the dump is not corrupted by overflow.
 #define GHOST_DIAG_QUIET 1
 
 void animation_step(uint8_t current_step);
 
-// Espera entre baixar a coluna e ler as linhas. O teclado pode definir a sua em
-// kbdef.h (o K552 espera as linhas se recuperarem antes, em user_matrix_pre_scan).
+// Wait between lowering the column and reading the rows. A keyboard can set its own in
+// kbdef.h (the K552 waits for the rows to recover earlier, in user_matrix_pre_scan).
 #ifndef MATRIX_SETTLE_US
 #    define MATRIX_SETTLE_US 30
 #endif
@@ -30,28 +30,28 @@ void animation_step(uint8_t current_step);
 // ------------------------------------------------------------------
 // Ghost diagnostics (DEBUG only).
 //
-// Cada coluna e lida DUAS vezes (s1,s2) no scan com oversampling. Quando as
-// duas leituras DISCORDAM numa linha (s1 ^ s2), isso e exatamente um evento
-// transitorio: a linha "piscou" entre uma leitura e outra -> e a assinatura do
-// acoplamento capacitivo que causa os fantasmas. Aqui contamos esses eventos
-// cruzando (coluna x linha) para descobrir, com dados reais, ONDE eles ocorrem
-// (a hipotese diz linhas 0/1). A tabela e despejada pelo console USB.
+// Each column is read TWICE (s1,s2) in the oversampling scan. When the two
+// reads DISAGREE on a row (s1 ^ s2), that is exactly a transient event:
+// the row "blinked" between one read and the other -> the signature of the
+// capacitive coupling that causes the ghosts. Here we count these events
+// per (column x row) to find out, with real data, WHERE they happen
+// (the hypothesis says rows 0/1). The table is dumped on the USB console.
 // ------------------------------------------------------------------
 #if DEBUG == 1 && GHOST_DIAG == 1
-#    define GHOST_DUMP_SCANS 3000 // varreduras completas entre dumps
-#    define GHOST_SLOW_EXTRA_US 10 // tempo extra ate a segunda leitura
+#    define GHOST_DUMP_SCANS 3000 // full scans between dumps
+#    define GHOST_SLOW_EXTRA_US 10 // extra time until the second read
 
-// Trigger de hardware para captura no ESP32: P7_4 sobe durante a leitura da
-// coluna alvo e desce ao fim. Solda-se P7_4 (trigger) + P7_0 (sense medida,
-// linha 0) + GND. Coluna 15 e a que mais gera fantasma em r0 (P7_0).
+// Hardware trigger for ESP32 capture: P7_4 rises while the target column is
+// read and falls at the end. Solder P7_4 (trigger) + P7_0 (measured sense,
+// row 0) + GND. Column 15 causes the most ghosts on r0 (P7_0).
 #    define GHOST_TRIG_COL 15
 #    define GHOST_TRIG_BIT 0x10 // P7_4
 
-// Duas amostras por coluna: RAPIDA (MATRIX_SETTLE_US) e LENTA (+10us). Nas linhas 0/1/2 nao
-// ha tecla real no teste asd+jkl, entao qualquer leitura BAIXA la e fantasma.
-// Classificamos pela hora do aparecimento:
-//   ghost_dc  = ja estava baixo na leitura rapida  -> acoplamento DC/resistivo
-//   ghost_cap = alto no rapido, baixo no lento      -> acoplamento capacitivo
+// Two samples per column: FAST (MATRIX_SETTLE_US) and SLOW (+10us). Rows 0/1/2 have
+// no real key in the asd+jkl test, so any LOW read there is a ghost.
+// Classified by when it shows up:
+//   ghost_dc  = already low in the fast read  -> DC/resistive coupling
+//   ghost_cap = high in fast, low in slow     -> capacitive coupling
 static __xdata uint8_t           ghost_dc[MATRIX_COLS][3];
 static __xdata uint8_t           ghost_cap[MATRIX_COLS][3];
 static volatile __xdata uint16_t ghost_phantoms;
@@ -66,7 +66,7 @@ volatile uint8_t current_step;
 
 volatile __xdata matrix_col_t matrix[MATRIX_COLS];
 __xdata matrix_col_t          matrix_previous[MATRIX_COLS];
-// estado ja filtrado e as duas varreduras anteriores (so a ISR do scan usa)
+// filtered state and the two previous scans (used only by the scan ISR)
 static __xdata matrix_col_t   matrix_stable[MATRIX_COLS];
 static __xdata matrix_col_t   matrix_hist1[MATRIX_COLS];
 static __xdata matrix_col_t   matrix_hist2[MATRIX_COLS];
@@ -74,7 +74,7 @@ volatile bool                 matrix_updated;
 
 uint8_t action_layer;
 
-// Mapa de teclas: fixo na flash, ou em RAM quando o teclado aceita troca por USB.
+// Keymap: fixed in flash, or in RAM when the keyboard accepts changes over USB.
 #ifdef KB_APP_PROTOCOL
 #    define KEYMAP        app_keymap
 #    define KEYMAP_LAYERS APP_LAYERS
@@ -82,8 +82,8 @@ uint8_t action_layer;
 #    define KEYMAP keymaps
 #endif
 
-// Codigo que cada tecla enviou ao ser apertada: ao soltar usa o mesmo, mesmo que a
-// camada (Fn) ou o mapa tenha mudado no meio. Assim nenhuma tecla fica presa.
+// Code each key sent when pressed: releasing uses the same one, even if the layer (Fn)
+// or the keymap changed in between. This way no key gets stuck.
 static __xdata uint16_t pressed_code[MATRIX_ROWS][MATRIX_COLS];
 
 static volatile __xdata uint8_t scan_count;
@@ -147,9 +147,9 @@ void process_key_state(uint8_t row, uint8_t col, bool pressed)
     // FIXME: this debug statement causes a delay which has a sideffect of fixing
     // a sticky-key problem for the last row of keys (report is unsent on key-up)
     //
-    // Durante o diagnostico de fantasma o flood de "KEY:" estoura o ring do
-    // console e corrompe o dump. Silenciamos o texto mas preservamos o atraso
-    // (que e o que corrige a sticky key) com um delay equivalente.
+    // During ghost diagnostics the "KEY:" flood overflows the console ring
+    // and corrupts the dump. We silence the text but keep the delay
+    // (which is what fixes the sticky key) with an equivalent delay.
 #if defined(GHOST_DIAG_QUIET) && GHOST_DIAG_QUIET == 1
     delay_us(150);
     (void)qcode;
@@ -162,7 +162,7 @@ void process_key_state(uint8_t row, uint8_t col, bool pressed)
             action_layer = QK_MOMENTARY_GET_LAYER(qcode);
 #ifdef KEYMAP_LAYERS
             if (action_layer >= KEYMAP_LAYERS) {
-                action_layer = 0; // mapa trocado pelo aplicativo: camada inexistente
+                action_layer = 0; // keymap changed by the app: layer does not exist
             }
 #endif
         } else {
@@ -271,37 +271,37 @@ void matrix_scan_step()
 {
     indicators_pre_update();
 
-    // Sempre executa o scan para que CADA passo da interrupcao tenha a mesma
-    // duracao -- assim o tempo de exibicao de cada cor no refresh multiplexado
-    // fica uniforme e o brilho dos LEDs nao "treme". Antes o scan era feito so
-    // em alguns passos (quando !matrix_updated), deixando esses passos mais
-    // longos que os outros e causando variacao de brilho.
+    // Always run the scan so that EVERY interrupt step takes the same time --
+    // this way the display time of each color in the multiplexed refresh is
+    // uniform and the LED brightness does not "shake". Before, the scan ran only
+    // on some steps (when !matrix_updated), making those steps longer than
+    // the others and causing brightness changes.
     user_matrix_pre_scan(current_step);
 
-    // Espera a coluna selecionada puxar as linhas das teclas apertadas. Uma tecla
-    // real e um caminho de baixa impedancia e responde rapido.
+    // Wait for the selected column to pull the rows of the pressed keys. A real key
+    // is a low impedance path and responds fast.
 #if DEBUG == 1 && GHOST_DIAG == 1
-    if (current_step == GHOST_TRIG_COL) P7 |= GHOST_TRIG_BIT; // trigger ESP32 alto
+    if (current_step == GHOST_TRIG_COL) P7 |= GHOST_TRIG_BIT; // ESP32 trigger high
 #endif
     delay_us(MATRIX_SETTLE_US);
 
     uint8_t column_state = user_matrix_scan_col(current_step);
 
 #if DEBUG == 1 && GHOST_DIAG == 1
-    // segunda leitura, mais tarde: so para o diagnostico dc/cap
+    // second read, later: only for the dc/cap diagnostics
     uint8_t sfast = column_state;
     delay_us(GHOST_SLOW_EXTRA_US);
     uint8_t sslow = user_matrix_scan_col(current_step);
-    if (current_step == GHOST_TRIG_COL) P7 &= (uint8_t)~GHOST_TRIG_BIT; // trigger baixo
+    if (current_step == GHOST_TRIG_COL) P7 &= (uint8_t)~GHOST_TRIG_BIT; // trigger low
 #endif
 
 #if DEBUG == 1 && GHOST_DIAG == 1
-    // Diagnostico: nas linhas 0/1/2 nao ha tecla real no teste asd+jkl, entao
-    // qualquer '0' (baixo) e fantasma. Classifica pela hora do aparecimento
-    // para saber se timing resolve (capacitivo) ou nao (DC/resistivo).
+    // Diagnostics: rows 0/1/2 have no real key in the asd+jkl test, so
+    // any '0' (low) is a ghost. Classified by when it shows up, to
+    // know whether timing solves it (capacitive) or not (DC/resistive).
     {
-        uint8_t ph_fast = (uint8_t)(~sfast) & 0x07; // linhas 0-2 baixas ja no rapido
-        uint8_t ph_slow = (uint8_t)(~sslow) & 0x07; // linhas 0-2 baixas no lento
+        uint8_t ph_fast = (uint8_t)(~sfast) & 0x07; // rows 0-2 already low in the fast read
+        uint8_t ph_slow = (uint8_t)(~sslow) & 0x07; // rows 0-2 low in the slow read
         uint8_t rm      = 1;
         for (uint8_t r = 0; r < 3; r++, rm <<= 1) {
             if (ph_slow & rm) {
@@ -321,9 +321,9 @@ void matrix_scan_step()
 
     user_matrix_post_scan();
 
-    // Debounce: uma tecla so muda de estado depois de 3 varreduras seguidas iguais
-    // (cada varredura leva uns 3 ms). Cada linha e tratada separada: ruido numa tecla
-    // nao atrasa as outras. Roda em toda varredura, mesmo com o loop principal ocupado.
+    // Debounce: a key only changes state after 3 equal scans in a row (each scan takes
+    // about 3 ms). Each row is handled separately: noise on one key does not delay the
+    // others. Runs on every scan, even when the main loop is busy.
     {
         matrix_col_t raw    = ~column_state;
         matrix_col_t all_on = raw & matrix_hist1[current_step] & matrix_hist2[current_step];
@@ -334,10 +334,10 @@ void matrix_scan_step()
         matrix_stable[current_step] = (matrix_stable[current_step] | all_on) & any_on;
     }
 
-    // Copia sempre. Antes so copiava depois que o loop principal lia a varredura:
-    // se ele sempre terminasse depois do passo da coluna, as primeiras colunas
-    // nunca eram atualizadas e a tecla se perdia. Cada coluna e um unico byte e
-    // matrix_task() le cada uma uma vez so ao processar, entao nao ha leitura pela metade.
+    // Always copy. Before, it only copied after the main loop had read the scan: if the
+    // loop always finished after the column's step, the first columns were
+    // never updated and the key was lost. Each column is a single byte and
+    // matrix_task() reads each one only once when processing, so no read is half done.
     matrix[current_step] = matrix_stable[current_step];
 
     // rgb led matrix animation
@@ -356,18 +356,18 @@ void matrix_scan_step()
 }
 
 #if DEBUG == 1 && GHOST_DIAG == 1
-// Despeja a tabela de transitorios pelo console USB e zera os contadores.
-// Roda no loop principal (fora da ISR). Imprime uma linha por chamada (uma
-// linha por chamada da task) para nao estourar o ring buffer do console de
-// uma vez -- console_task drena poucos bytes por iteracao.
+// Dumps the transient table on the USB console and clears the counters.
+// Runs in the main loop (outside the ISR). Prints one line per call (one
+// line per task call) so the console ring buffer does not overflow all
+// at once -- console_task drains a few bytes per iteration.
 void ghost_diag_task(void)
 {
-    static __xdata uint8_t dump_state; // 0 = ocioso/cabecalho; 1..ROWS = linhas; ROWS+1 = reset
+    static __xdata uint8_t dump_state; // 0 = idle/header; 1..ROWS = rows; ROWS+1 = reset
     static __xdata bool    dumping;
 
     if (!dumping) {
         if (ghost_scans < GHOST_DUMP_SCANS) {
-            return; // ainda coletando
+            return; // still collecting
         }
         dumping    = true;
         dump_state = 0;
@@ -395,7 +395,7 @@ void ghost_diag_task(void)
         return;
     }
 
-    // fim do ciclo: zera contadores
+    // end of the cycle: clear the counters
     for (uint8_t c = 0; c < MATRIX_COLS; c++) {
         for (uint8_t r = 0; r < 3; r++) {
             ghost_dc[c][r]  = 0;

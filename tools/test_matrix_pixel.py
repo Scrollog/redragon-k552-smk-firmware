@@ -110,33 +110,33 @@ def all_off(handle):
 
 def main():
     print("=" * 60)
-    print("  TESTE PIXEL POR PIXEL (COLUNA POR COLUNA) - K552 TKL")
+    print("  PIXEL BY PIXEL TEST (COLUMN BY COLUMN) - K552 TKL")
     print("=" * 60)
 
     path, label = find_keyboard_rgb_node()
     if not path:
-        print("[ERRO] Teclado nAo encontrado!")
+        print("[ERROR] Keyboard not found!")
         sys.exit(1)
     
     handle = open_handle(path)
     if not handle or handle == INVALID_HANDLE_VALUE:
-        print("[ERRO] Falha ao abrir o HID.")
+        print("[ERROR] Failed to open the HID device.")
         sys.exit(1)
 
     all_off(handle)
     
-    print("Aperte ENTER para pular para o prA3ximo pixel.")
-    print("Digite 'q' e Enter para sair.\n")
+    print("Press ENTER to go to the next pixel.")
+    print("Type 'q' and Enter to quit.\n")
     
     for row in range(6):
         for col in range(17):
             all_off(handle)
             time.sleep(0.05)
-            # Acende em branco para ficar bem visA-vel
+            # Light in white so it is easy to see
             data = make_pixel_frame(row, col, r=255, g=255, b=255)
             send_raw(handle, data)
             
-            resp = input(f"AcesA3: Fileira {row}, Coluna {col} | Aperte Enter > ")
+            resp = input(f"Lit: Row {row}, Column {col} | Press Enter > ")
             if resp.strip().lower() == 'q':
                 all_off(handle)
                 kernel32.CloseHandle(handle)
@@ -144,7 +144,7 @@ def main():
 
     all_off(handle)
     kernel32.CloseHandle(handle)
-    print("Fim do teste!")
+    print("End of the test!")
 
 if __name__ == "__main__":
     main()

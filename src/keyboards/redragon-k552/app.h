@@ -3,9 +3,9 @@
 #include "kbdef.h"
 #include <stdint.h>
 
-// Base para um aplicativo de configuracao: teclas, cores e macros ficam em RAM
-// externa, podem ser lidas/trocadas por USB e gravadas na flash. O protocolo esta
-// descrito em docs/keyboards/redragon-k552-app.md.
+// Base for a configuration app: keymap, colors and macros live in external RAM, can be
+// read/changed over USB and saved to flash. The protocol is described
+// in docs/keyboards/redragon-k552-app.md.
 
 #define APP_PROTOCOL_VERSION 1
 #define APP_FW_MAJOR         1
@@ -17,7 +17,7 @@
 #define APP_COLORS_SIZE  (APP_LED_COUNT * 3)
 #define APP_MACRO_SIZE   480
 
-// regioes de memoria acessiveis pelo aplicativo
+// memory regions the app can access
 enum app_region {
     APP_REGION_SETTINGS = 0,
     APP_REGION_KEYMAP   = 1,
@@ -28,10 +28,10 @@ enum app_region {
 
 enum app_command {
     APP_CMD_INFO    = 0x01,
-    APP_CMD_READ    = 0x02, // regiao, offset16, tamanho
-    APP_CMD_WRITE   = 0x03, // regiao, offset16, tamanho, dados
-    APP_CMD_SAVE    = 0x04, // mascara de regioes (bit n = regiao n)
-    APP_CMD_RESET   = 0x05, // 0xA5, mascara de regioes: volta ao padrao e apaga da flash
+    APP_CMD_READ    = 0x02, // region, offset16, length
+    APP_CMD_WRITE   = 0x03, // region, offset16, length, data
+    APP_CMD_SAVE    = 0x04, // region mask (bit n = region n)
+    APP_CMD_RESET   = 0x05, // 0xA5, region mask: restore defaults and erase from flash
     APP_CMD_RESTART = 0x06, // 'R' 'S' 'T'
 };
 
@@ -44,13 +44,13 @@ enum app_status {
 #define APP_READ_MAX  28
 #define APP_WRITE_MAX 25
 
-// instrucoes de macro; 0 termina a macro (o numero da macro e a ordem no buffer)
+// macro instructions; 0 ends the macro (the macro number is its order in the buffer)
 enum app_macro_op {
     APP_MACRO_END   = 0,
-    APP_MACRO_DOWN  = 1, // tecla
-    APP_MACRO_UP    = 2, // tecla
-    APP_MACRO_TAP   = 3, // tecla
-    APP_MACRO_DELAY = 4, // x 10 ms (aproximado)
+    APP_MACRO_DOWN  = 1, // key
+    APP_MACRO_UP    = 2, // key
+    APP_MACRO_TAP   = 3, // key
+    APP_MACRO_DELAY = 4, // x 10 ms (approximate)
 };
 
 extern __xdata uint16_t app_keymap[APP_LAYERS][MATRIX_ROWS][MATRIX_COLS];

@@ -170,7 +170,7 @@ python tools/emulador_k552/test_leds.py
 To look for ghost keys on the real keyboard, under the same load as SignalRGB:
 
 ```powershell
-python tools/simulador_signalrgb.py
+python tools/signalrgb_simulator.py
 ```
 
 ## Flashing

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-# ghost_console.py - le o console de debug do SMK (report HID id 7) no Windows.
+# ghost_console.py - reads the SMK debug console (HID report id 7) on Windows.
 #
-# O firmware SMK (build DEBUG) envia texto de debug como HID input reports com
-# report id 7. No Windows o teclado aparece como varias coleccoes HID e nao se
-# sabe de antemao qual entrega o report 7, entao este script abre TODAS as
-# coleccoes do VID:PID e le de todas em paralelo (nao-bloqueante), ignorando as
-# que derem erro. Imprime o payload dos reports id 7 (o dump de fantasmas:
-# linhas "GHOST scans=... transients=..." e "rN: cM=K ...").
+# The SMK firmware (DEBUG build) sends debug text as HID input reports with
+# report id 7. On Windows the keyboard shows up as several HID collections and it is
+# not known in advance which one delivers report 7, so this script opens ALL the
+# collections of the VID:PID and reads them in parallel (non-blocking), ignoring the
+# ones that fail. Prints the payload of id 7 reports (the ghost dump:
+# lines "GHOST scans=... transients=..." and "rN: cM=K ...").
 #
-# Requisitos (Windows):  pip install hidapi
+# Requirements (Windows):  pip install hidapi
 #
-# Uso:
-#   python tools/ghost_console.py            # VID:PID padrao do k552
+# Usage:
+#   python tools/ghost_console.py            # default k552 VID:PID
 #   python tools/ghost_console.py 1209:5552
 #
 import sys
@@ -20,7 +20,7 @@ import time
 try:
     import hid
 except ImportError:
-    sys.exit("Falta a lib: rode  pip install hidapi")
+    sys.exit("Missing library: run  pip install hidapi")
 
 REPORT_ID_CONSOLE = 7
 
@@ -31,7 +31,7 @@ def parse_vidpid(arg, default=(0x1209, 0x5552)):
         v, p = arg.split(":")
         return int(v, 16), int(p, 16)
     except ValueError:
-        sys.exit("formato invalido, use VID:PID  ex: 1209:5552")
+        sys.exit("invalid format, use VID:PID  e.g. 1209:5552")
 
 def open_all(vid, pid):
     devs = []
@@ -47,28 +47,28 @@ def open_all(vid, pid):
             h.set_nonblocking(True)
             devs.append((path, h))
         except Exception as e:
-            print(f"[ghost_console] nao abriu {path}: {e}", flush=True)
+            print(f"[ghost_console] could not open {path}: {e}", flush=True)
     return devs
 
 def main():
     vid, pid = parse_vidpid(sys.argv[1] if len(sys.argv) > 1 else None)
-    print(f"[ghost_console] procurando {vid:04x}:{pid:04x} ...", flush=True)
+    print(f"[ghost_console] looking for {vid:04x}:{pid:04x} ...", flush=True)
 
     devs = []
-    for _ in range(75):  # ~15s aguardando enumeracao
+    for _ in range(75):  # ~15s waiting for enumeration
         devs = open_all(vid, pid)
         if devs:
             break
         time.sleep(0.2)
     if not devs:
-        sys.exit(f"[ghost_console] nenhum HID {vid:04x}:{pid:04x} (DEBUG build gravado? cabo?)")
+        sys.exit(f"[ghost_console] no HID {vid:04x}:{pid:04x} (DEBUG build flashed? cable?)")
 
     for path, _ in devs:
         p = path.decode(errors="replace") if isinstance(path, bytes) else path
-        print(f"[ghost_console] ouvindo {p}", flush=True)
-    print("[ghost_console] digite/mash asd+lkj. Ctrl+C para sair.\n", flush=True)
+        print(f"[ghost_console] listening to {p}", flush=True)
+    print("[ghost_console] type/mash asd+lkj. Ctrl+C to quit.\n", flush=True)
 
-    # so exibe linhas de diagnostico de fantasma; descarta o flood de KEY:/STACK
+    # show only ghost diagnostic lines; drop the KEY:/STACK flood
     def keep(line):
         return line.startswith("GHOST") or (len(line) >= 2 and line[0] == "r" and line[1].isdigit())
 
@@ -81,10 +81,10 @@ def main():
             for path in list(devmap.keys()):
                 h = devmap[path]
                 try:
-                    data = h.read(64)  # nao-bloqueante
+                    data = h.read(64)  # non-blocking
                 except OSError:
-                    # coleccao caiu (ex.: re-enumeracao no boot). fecha e tenta
-                    # reabrir; se falhar agora, sera re-enumerada abaixo.
+                    # collection dropped (e.g. re-enumeration at boot). close it and try
+                    # to reopen; if it fails now, it is re-enumerated below.
                     try:
                         h.close()
                     except Exception:
@@ -103,7 +103,7 @@ def main():
                     if keep(line):
                         print(line, flush=True)
 
-            # NUNCA desiste: re-enumera periodicamente e reabre o que faltar.
+            # NEVER gives up: re-enumerates periodically and reopens what is missing.
             if (not devmap) or (time.time() - last_reenum > 1.0):
                 last_reenum = time.time()
                 for d in hid.enumerate(vid, pid):

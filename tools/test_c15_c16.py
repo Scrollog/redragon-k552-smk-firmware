@@ -93,56 +93,56 @@ def send_raw(handle, data):
 
 def make_test_frame(ch):
     data = [0] * 306
-    # Vamos acender APENAS as colunas 15 e 16 em todas as fileiras (linhas 0, 1, 2 e 5)
+    # Light ONLY columns 15 and 16 on all rows (rows 0, 1, 2 and 5)
     for row in [0, 1, 2, 5]:
         base = row * 51
         for col in [15, 16]:
             if ch == 'R':
-                data[base + 17 + col] = 255 # Pino de hardware do Vermelho
+                data[base + 17 + col] = 255 # Red hardware pin
             elif ch == 'G':
-                data[base + 0 + col] = 255  # Pino de hardware do Verde
+                data[base + 0 + col] = 255  # Green hardware pin
             elif ch == 'B':
-                data[base + 34 + col] = 255 # Pino de hardware do Azul
+                data[base + 34 + col] = 255 # Blue hardware pin
     return data
 
 def main():
     print("=" * 60)
-    print("  TESTE DE CRUZAMENTO DE PINOS (COLUNAS 15 E 16) - K552  ")
+    print("  PIN CROSSING TEST (COLUMNS 15 AND 16) - K552  ")
     print("=" * 60)
     
     path = find_k552_device()
     if not path:
-        print("Erro: Teclado nao encontrado.")
+        print("Error: Keyboard not found.")
         return
         
     handle = open_device(path)
     if not handle:
-        print("Erro: Nao foi possivel abrir o dispositivo. Feche o SignalRGB primeiro!")
+        print("Error: Could not open the device. Close SignalRGB first!")
         return
 
-    print("\nDesligando todo o teclado para o teste...")
+    print("\nTurning the whole keyboard off for the test...")
     send_raw(handle, [0]*306)
     time.sleep(1)
 
-    print("\n--- TESTE 1: PINO DE HARDWARE VERMELHO ---")
-    print("O script esta mandando 255 apenas para a Trilha Vermelha nas ultimas teclas (PgUp, PgDn, Pause).")
+    print("\n--- TEST 1: RED HARDWARE PIN ---")
+    print("The script is sending 255 only to the red line of the last keys (PgUp, PgDn, Pause).")
     data = make_test_frame('R')
     send_raw(handle, data)
-    resp = input("-> Que cor VOCE ENXERGA nas teclas da penultima coluna (15)? e na ultima (16)? ")
+    resp = input("-> Which color DO YOU SEE on the keys of the second to last column (15)? And on the last one (16)? ")
 
-    print("\n--- TESTE 2: PINO DE HARDWARE VERDE ---")
-    print("O script esta mandando 255 apenas para a Trilha Verde nas ultimas teclas.")
+    print("\n--- TEST 2: GREEN HARDWARE PIN ---")
+    print("The script is sending 255 only to the green line of the last keys.")
     data = make_test_frame('G')
     send_raw(handle, data)
-    resp = input("-> Que cor VOCE ENXERGA nas teclas da penultima coluna (15)? e na ultima (16)? ")
+    resp = input("-> Which color DO YOU SEE on the keys of the second to last column (15)? And on the last one (16)? ")
 
-    print("\n--- TESTE 3: PINO DE HARDWARE AZUL ---")
-    print("O script esta mandando 255 apenas para a Trilha Azul nas ultimas teclas.")
+    print("\n--- TEST 3: BLUE HARDWARE PIN ---")
+    print("The script is sending 255 only to the blue line of the last keys.")
     data = make_test_frame('B')
     send_raw(handle, data)
-    resp = input("-> Que cor VOCE ENXERGA nas teclas da penultima coluna (15)? e na ultima (16)? ")
+    resp = input("-> Which color DO YOU SEE on the keys of the second to last column (15)? And on the last one (16)? ")
 
-    print("\nDesligando teclado. Obrigado!")
+    print("\nTurning the keyboard off. Thank you!")
     send_raw(handle, [0]*306)
     kernel32.CloseHandle(handle)
 

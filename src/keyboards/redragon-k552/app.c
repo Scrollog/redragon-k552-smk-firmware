@@ -11,9 +11,9 @@
 #include <stdbool.h>
 #include <string.h>
 
-// Tudo aqui roda no loop principal. As variaveis ficam em __xdata porque a RAM
-// interna esta no limite. A unica coisa que a interrupcao USB toca e app_rx
-// (enquanto app_rx_pending == 0) e app_rx_pending.
+// Everything here runs in the main loop. The variables live in __xdata because internal
+// RAM is almost full. The USB interrupt only touches app_rx
+// (while app_rx_pending == 0) and app_rx_pending.
 
 __xdata uint16_t app_keymap[APP_LAYERS][MATRIX_ROWS][MATRIX_COLS];
 __xdata uint8_t  app_colors[APP_COLORS_SIZE];
@@ -31,7 +31,7 @@ static __xdata uint16_t region_addr;
 static __xdata uint16_t region_size;
 static __xdata uint8_t *__xdata region_ptr;
 
-// --------------------------------------------------------------- regioes
+// --------------------------------------------------------------- regions
 
 static bool region_select(uint8_t region)
 {
@@ -103,12 +103,12 @@ static void region_flash(uint8_t region)
 // ---------------------------------------------------------------- macros
 
 #define MACRO_HELD_MAX 8
-#define MACRO_STEP_TICKS 3 // ~13 ms entre passos: o PC precisa ver cada report
+#define MACRO_STEP_TICKS 3 // ~13 ms between steps: the PC must see every report
 
 static __xdata bool     macro_playing;
 static __xdata uint16_t macro_pos;
-static __xdata uint16_t macro_wait; // em ticks do scan
-static __xdata uint8_t  macro_tap;  // tecla de um TAP esperando ser solta
+static __xdata uint16_t macro_wait; // in scan ticks
+static __xdata uint8_t  macro_tap;  // key of a TAP waiting to be released
 static __xdata uint8_t  macro_held[MACRO_HELD_MAX];
 static __xdata uint8_t  last_tick;
 
@@ -123,7 +123,7 @@ static void macro_key_down(uint8_t key)
         }
     }
     if (i == MACRO_HELD_MAX) {
-        return; // sem espaco: ignora, para nunca deixar tecla presa
+        return; // no room: ignore, so a key is never left stuck
     }
     if (IS_MODIFIER_KEYCODE(key)) {
         add_mods(MOD_BIT(key));
@@ -163,7 +163,7 @@ static void macro_stop(void)
     }
 }
 
-// Tamanho da instrucao em macro_pos, ou 0 se a macro acabou (ou e invalida).
+// Size of the instruction at macro_pos, or 0 if the macro ended (or is invalid).
 static uint8_t macro_op_len(void)
 {
     if (macro_pos + 1 >= APP_MACRO_SIZE) {
@@ -184,7 +184,7 @@ void app_macro_start(uint8_t index)
     }
     macro_pos = 0;
     while (left) {
-        // procura o fim (0) da macro atual
+        // find the end (0) of the current macro
         while (macro_pos < APP_MACRO_SIZE && app_macros[macro_pos] != APP_MACRO_END) {
             macro_pos += 2;
         }
@@ -241,14 +241,14 @@ static void macro_task(void)
             macro_tap = arg;
             break;
         case APP_MACRO_DELAY:
-            // 1 tick do scan = ~4,5 ms; 10 ms = ~2,25 ticks
+            // 1 scan tick = ~4.5 ms; 10 ms = ~2.25 ticks
             macro_wait = (uint16_t)(((uint16_t)arg * 9) >> 2);
             break;
     }
     macro_pos += 2;
 }
 
-// ------------------------------------------------------------- comandos
+// ------------------------------------------------------------- commands
 
 static void cmd_info(void)
 {
@@ -270,7 +270,7 @@ static void cmd_info(void)
     app_tx[19] = (uint8_t)(APP_MACRO_SIZE >> 8);
 }
 
-// Confere regiao/offset/tamanho do pedido em app_rx e aponta region_ptr para o inicio.
+// Checks the region/offset/length of the request in app_rx and points region_ptr to its start.
 static bool cmd_range(uint8_t max)
 {
     __xdata uint16_t off = (uint16_t)app_rx[4] | ((uint16_t)app_rx[5] << 8);
@@ -313,7 +313,7 @@ static void cmd_handle(void)
         case APP_CMD_WRITE:
             if (cmd_range(APP_WRITE_MAX)) {
                 if (app_rx[3] == APP_REGION_MACROS) {
-                    macro_stop(); // nao toca uma macro que esta sendo trocada
+                    macro_stop(); // do not play a macro that is being replaced
                 }
                 for (i = 0; i < app_rx[6]; i++) {
                     region_ptr[i] = app_rx[7 + i];
@@ -360,10 +360,10 @@ static void cmd_handle(void)
     }
 
     usb_send_app(app_tx);
-    app_rx_pending = 0; // so agora a interrupcao pode receber outro pedido
+    app_rx_pending = 0; // only now can the interrupt receive another request
 }
 
-// ----------------------------------------------------------------- geral
+// ---------------------------------------------------------------- general
 
 void app_init(void)
 {
@@ -377,7 +377,7 @@ void app_init(void)
     for (i = 0; i < MACRO_HELD_MAX; i++) {
         macro_held[i] = 0;
     }
-    // os ajustes (regiao 0) sao carregados por indicators_start()
+    // the settings (region 0) are loaded by indicators_start()
     for (i = APP_REGION_KEYMAP; i < APP_REGION_COUNT; i++) {
         region_defaults(i);
         region_flash(i);
@@ -397,8 +397,8 @@ void app_factory_reset(void)
     }
 }
 
-// Sai do USB e para de alimentar o watchdog (1 s): o chip reinicia. Se o watchdog
-// estiver desligado nas opcoes do chip, o salto para 0 faz o papel dele.
+// Leaves USB and stops feeding the watchdog (1 s): the chip restarts. If the watchdog
+// is disabled in the code options, the jump to 0 does its job.
 void app_restart(void)
 {
     __xdata uint16_t n, m;

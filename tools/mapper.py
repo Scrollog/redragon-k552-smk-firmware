@@ -128,9 +128,9 @@ def find_keyboard_rgb_node(target_vid=0x1209, target_pid=0x5552):
     # Prioritize col02 (RGB Feature Collection)
     for p in candidate_paths:
         if "col02" in p.lower():
-            return p, "col02 (ColeÃ§Ã£o de RGB)"
+            return p, "col02 (RGB collection)"
     if candidate_paths:
-        return candidate_paths[0], "NÃ³ genÃ©rico"
+        return candidate_paths[0], "Generic node"
     return None, None
 
 def send_rgb_frame(handle, frame_bytes):
@@ -144,16 +144,16 @@ def send_rgb_frame(handle, frame_bytes):
 
 def main():
     print("==========================================================")
-    print("  MAPEADOR DEFINITIVO DE PINOS (RED/GREEN/BLUE)")
+    print("  FINAL PIN MAPPER (RED/GREEN/BLUE)")
     print("==========================================================")
-    print("Localizando nó de iluminação RGB do teclado (VID 0x1209 / PID 0x5552)...")
+    print("Looking for the keyboard RGB lighting node (VID 0x1209 / PID 0x5552)...")
 
     path, label = find_keyboard_rgb_node()
     if not path:
-        print("\n[ERRO] Dispositivo não encontrado. Grave o firmware primeiro e reconecte o cabo!")
+        print("\n[ERROR] Device not found. Flash the firmware first and reconnect the cable!")
         sys.exit(1)
 
-    print(f"\n[SUCESSO] Teclado localizado! ({label})")
+    print(f"\n[SUCCESS] Keyboard found! ({label})")
     print(f"Path: {path}\n")
 
     handle = kernel32.CreateFileW(
@@ -167,18 +167,18 @@ def main():
     )
 
     if not handle or handle == INVALID_HANDLE_VALUE:
-        print("[ERRO] Falha ao abrir o handle do dispositivo.")
+        print("[ERROR] Failed to open the device handle.")
         sys.exit(1)
         
-    print("Vamos descobrir a cor real de cada pino!")
-    print("Comandos: r0red, r0green, r0blue, r1red... até r5blue")
-    print("          off (apagar tudo)")
-    print("          q (sair)")
+    print("Let's find the real color of each pin!")
+    print("Commands: r0red, r0green, r0blue, r1red... up to r5blue")
+    print("          off (turn everything off)")
+    print("          q (quit)")
     print("==========================================================\n")
 
     while True:
         try:
-            cmd = input("Digite o comando: ").strip().lower()
+            cmd = input("Type the command: ").strip().lower()
         except (KeyboardInterrupt, EOFError):
             break
             
@@ -188,27 +188,27 @@ def main():
         frame = [0] * 288
         
         if cmd == 'off':
-            print("  Apagando todos os LEDs...")
+            print("  Turning off all LEDs...")
         elif cmd.startswith('r') and 'red' in cmd:
             row = int(cmd[1:cmd.find('red')])
             start = row * 48
             for col in range(16): frame[start + col] = 255
-            print(f"  Enviando VERMELHO na linha lógica {row}...")
+            print(f"  Sending RED on logical row {row}...")
         elif cmd.startswith('r') and 'green' in cmd:
             row = int(cmd[1:cmd.find('green')])
             start = row * 48
             for col in range(16): frame[start + 16 + col] = 255
-            print(f"  Enviando VERDE na linha lógica {row}...")
+            print(f"  Sending GREEN on logical row {row}...")
         elif cmd.startswith('r') and 'blue' in cmd:
             row = int(cmd[1:cmd.find('blue')])
             start = row * 48
             for col in range(16): frame[start + 32 + col] = 255
-            print(f"  Enviando AZUL na linha lógica {row}...")
+            print(f"  Sending BLUE on logical row {row}...")
 
         if send_rgb_frame(handle, frame):
-            print("  -> [SUCESSO] Pacote USB enviado!")
+            print("  -> [SUCCESS] USB packet sent!")
         else:
-            print("  -> [ERRO] O Windows bloqueou o envio ou o teclado não aceitou.")
+            print("  -> [ERROR] Windows blocked the packet or the keyboard did not accept it.")
 
     kernel32.CloseHandle(handle)
 
