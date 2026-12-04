@@ -2,11 +2,10 @@
 
 Everything known about this keyboard and how to run the SMK firmware on it.
 
-**On the keyboard:** version 1, written and verified by reading the chip back. INFO was
-tested on the real keyboard; the Fn keys, macros and other app commands only in the emulator.
-
-**In this source:** version 2 (4 layers, more effects, repeating macros). It is **not on
-the keyboard yet** and was tested only in the emulator.
+**On the keyboard:** version 2 (4 layers, more effects, repeating macros), written and
+verified by reading the chip back. SignalRGB colors, the lock key lights and going dark
+when the PC stops were checked on the real keyboard. The app commands, layers and macros
+were tested in the emulator.
 
 ## Summary
 
@@ -176,8 +175,8 @@ needed:
 python tools/build_windows.py
 ```
 
-The result is `build_redragon-k552/redragon-k552_default_smk.hex`. **That folder has the
-version that is on the keyboard**, so version 2 goes in another one:
+The result is `build_redragon-k552/redragon-k552_default_smk.hex`. The version 2 on the
+keyboard was built in another folder, which the tests below also use:
 
 ```powershell
 python tools/build_windows.py --out build_k552_v2
