@@ -14,6 +14,10 @@
 #define PWM_INT_ENABLE_BIT  (1 << 6)
 #define PWM_MODE_ENABLE_BIT (1 << 7)
 
+// TESTE A/B: com 1, o refresh de LED nao aciona nenhum sink/coluna (LEDs apagados).
+// Resultado: fantasmas PERSISTEM com LED off -> nao e o drive de LED. Religado.
+#define LED_DRIVE_DISABLE 0
+
 #define LED_ROWS MATRIX_ROWS
 #define LED_COLS MATRIX_COLS
 
@@ -59,6 +63,14 @@ static __xdata uint8_t ul_phase;
 static __xdata uint8_t regen_row;
 static __xdata uint8_t regen_col;
 
+// Contador de passos da animacao: a ISR so incrementa regen_tick; o loop principal
+// so escreve regen_done. Cada variavel tem um unico escritor, sem corrida.
+static volatile __xdata uint8_t regen_tick;
+static __xdata uint8_t          regen_done;
+
+// limite por chamada, para nao atrasar a leitura das teclas no loop principal
+#define REGEN_MAX_PER_TASK 4
+
 #include "report.h"
 
 __xdata uint8_t rgb_rx_buf[RGB_REPORT_SIZE];
@@ -98,7 +110,9 @@ void indicators_start()
     ul_phase  = 0;
     regen_row = 0;
     regen_col = 0;
-    
+    regen_tick = 0;
+    regen_done = 0;
+
     // EXPLICITLY INITIALIZE XRAM VARIABLES
     host_rgb_pending = 0;
     host_rgb_active  = 0;
@@ -256,7 +270,10 @@ void indicators_pre_update()
 // LOOP PRINCIPAL, NAO na interrupcao do PWM. Se rodasse na ISR (como antes), a
 // cada frame (~60x/s) uma execucao da interrupcao ficava longa demais, atrasando
 // o refresh dos LEDs naquele instante -> flicker que varre as fileiras.
-void indicators_task()
+//
+// Fica em funcao separada (folha) de proposito: assim as temporarias continuam na
+// area de overlay e nao gastam RAM interna, que esta no limite.
+static void led_unpack_host_frame()
 {
     __xdata uint8_t *src;
     __xdata uint8_t r;
@@ -284,6 +301,21 @@ void indicators_task()
     host_rgb_pending = 0;
 }
 
+void indicators_task()
+{
+    uint8_t budget = REGEN_MAX_PER_TASK;
+
+    led_unpack_host_frame();
+
+    // O calculo de cor usa __mulint, que guarda parametros em memoria fixa dividida
+    // com o codigo do loop principal (area de overlay). Dentro da ISR ele podia
+    // estragar o report de teclas; por isso roda SOMENTE aqui.
+    while (budget-- && regen_done != regen_tick) {
+        regen_done++;
+        led_regen_one();
+    }
+}
+
 bool indicators_update_step(keyboard_state_t *keyboard, uint8_t current_step)
 {
     keyboard;
@@ -295,8 +327,14 @@ bool indicators_update_step(keyboard_state_t *keyboard, uint8_t current_step)
         }
     }
 
-    led_regen_one();
+    // pede um passo da animacao; o calculo roda em indicators_task()
+    regen_tick++;
 
+#if defined(LED_DRIVE_DISABLE) && LED_DRIVE_DISABLE == 1
+    // TESTE A/B: nao aciona nenhum LED (nem sink nem coluna). O scan continua
+    // igual. Serve para confirmar se os fantasmas somem sem o drive de LED.
+    (void)0;
+#else
     if (led_row < LED_ROWS) {
         if (user_settings.led_effect < FX_OFF || host_rgb_active) {
             led_enable_sink();
@@ -306,6 +344,7 @@ bool indicators_update_step(keyboard_state_t *keyboard, uint8_t current_step)
         led_enable_sink();
         led_set_columns();
     }
+#endif
 
     if (++led_color >= 3) {
         led_color = 0;

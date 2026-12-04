@@ -43,6 +43,37 @@ extern __xdata uint8_t rgb_rx_buf[];
 extern volatile uint8_t host_rgb_pending;
 static uint16_t rgb_rx_offset;
 
+// Copia usada SOMENTE dentro da interrupcao USB. O memcpy da biblioteca guarda
+// ponteiros em memoria fixa (area de overlay) que tambem e usada pelo loop
+// principal; se a ISR o chamasse no meio de uma montagem de report, as teclas
+// enviadas podiam sair trocadas. Aqui os parametros ficam em __xdata proprio e
+// nooverlay impede o compilador de usar a area dividida.
+static __xdata uint8_t *__xdata isr_copy_dst;
+static const uint8_t *__xdata   isr_copy_src;
+static __xdata uint16_t         isr_copy_len;
+
+#pragma save
+#pragma nooverlay
+static void isr_copy_run(void)
+{
+    __xdata uint8_t *dst = isr_copy_dst;
+    const uint8_t   *src = isr_copy_src;
+
+    while (isr_copy_len) {
+        *dst++ = *src++;
+        isr_copy_len--;
+    }
+}
+#pragma restore
+
+#define ISR_COPY(d, s, n)                           \
+    do {                                            \
+        isr_copy_dst = (__xdata uint8_t *)(d);      \
+        isr_copy_src = (const uint8_t *)(s);        \
+        isr_copy_len = (n);                         \
+        isr_copy_run();                             \
+    } while (0)
+
 const uint8_t hid_report_desc_keyboard[] = {
     // clang-format off
     HID_RI_USAGE_PAGE(8, 0x01),     // Generic Desktop Controls
@@ -304,10 +335,9 @@ static void usb_ep0_in_irq();
 static void usb_ep2_out_irq();
 
 // buffer utils
-static void setup_ep0_in_xfer(uint8_t *src, uint16_t len);
 static void step_ep0_in_xfer();
 static void set_ep0_in_buffer(uint8_t *src, uint8_t len);
-static void get_ep0_out_buffer(uint8_t *dest);
+static void get_ep0_out_buffer(__xdata uint8_t *dest);
 static void set_ep1_in_buffer(uint8_t *src, uint8_t len);
 static void get_ep1_out_buffer(uint8_t *dest);
 static void set_ep2_in_buffer(uint8_t *src, uint8_t len);
@@ -433,7 +463,7 @@ static void usb_setup_irq()
     usb_req_setup_x req;
 
     EA = 0;
-    get_ep0_out_buffer((uint8_t *)&req);
+    get_ep0_out_buffer((__xdata uint8_t *)&req);
     EA = 1;
 
     uint8_t type    = req.bmRequestType;
@@ -880,10 +910,10 @@ static void usb_get_descriptor_handler(__xdata struct usb_req_setup *req)
     uint8_t               index = req->wValue & 0xff;
     usb_descriptor_set_c *set   = &usb_descriptor_set;
 
-#define APPEND(addr, length)       \
-    do {                           \
-        memcpy(buf, addr, length); \
-        buf += length;             \
+#define APPEND(addr, length)         \
+    do {                             \
+        ISR_COPY(buf, addr, length); \
+        buf += length;               \
     } while (0)
 
 #define APPEND_DESC(desc) APPEND(desc, (desc)->bLength)
@@ -970,7 +1000,9 @@ static void usb_get_descriptor_handler(__xdata struct usb_req_setup *req)
     uint16_t __xdata received_length = req->wLength;
     // truncate data to the allowed lengths received from the host
     length = (received_length < length) ? received_length : length;
-    setup_ep0_in_xfer(addr, length);
+    // atribuicao direta: o 2o parametro de uma funcao folha cairia na area de overlay
+    ep0_xfer_src        = addr;
+    ep0_xfer_bytes_left = length;
     step_ep0_in_xfer();
 
     SET_EP0_IN_RDY;
@@ -1091,7 +1123,7 @@ static void usb_ep2_out_irq()
         pkt_len = remaining;
     }
 
-    memcpy(&rgb_rx_buf[rgb_rx_offset], &EP2_OUT_BUF[src_offset], pkt_len);
+    ISR_COPY(&rgb_rx_buf[rgb_rx_offset], &EP2_OUT_BUF[src_offset], pkt_len);
     rgb_rx_offset += pkt_len;
 
     if (rgb_rx_offset >= RGB_REPORT_SIZE) {
@@ -1140,12 +1172,6 @@ void usb_ep0_in_irq()
     }
 }
 
-static void setup_ep0_in_xfer(uint8_t *src, uint16_t len)
-{
-    ep0_xfer_src        = src;
-    ep0_xfer_bytes_left = len;
-}
-
 static void step_ep0_in_xfer()
 {
     if (ep0_xfer_bytes_left == 0) {
@@ -1179,12 +1205,12 @@ static void set_ep0_in_buffer(uint8_t *src, uint8_t len)
         return; // never happens; guards the memcpy without logging from an ISR
     }
 
-    memcpy(EP0_IN_BUF, src, len);
+    ISR_COPY(EP0_IN_BUF, src, len);
 }
 
-static void get_ep0_out_buffer(uint8_t *dest)
+static void get_ep0_out_buffer(__xdata uint8_t *dest)
 {
-    memcpy(dest, EP0_OUT_BUF, EP0_BUF_SIZE);
+    ISR_COPY(dest, EP0_OUT_BUF, EP0_BUF_SIZE);
 }
 
 static void set_ep1_in_buffer(uint8_t *src, uint8_t len)

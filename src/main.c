@@ -100,6 +100,9 @@ void main()
         indicators_task();
 
 #if DEBUG == 1
+#    if GHOST_DIAG == 1
+        ghost_diag_task();
+#    endif
         stack_task();
         console_task();
 #endif

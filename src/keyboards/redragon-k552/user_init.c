@@ -52,8 +52,8 @@ void user_gpio_init()
     // Port 6: R0R(P6_0) R1R(P6_1) R2R(P6_2) R3R(P6_3) R4R(P6_4) R5R(P6_5) R2B(P6_6) R2G(P6_7)
     P6CR = (uint8_t)(RGB_R0R_P6_0 | RGB_R1R_P6_1 | RGB_R2R_P6_2 | RGB_R3R_P6_3 | RGB_R4R_P6_4 | RGB_R5R_P6_5 | RGB_R2B_P6_6 | RGB_R2G_P6_7);
 
-    P5PCR = (uint8_t)(KB_R3_P5_3 | KB_R4_P5_4 | CONN_MODE_SWITCH_P5_5 | OS_MODE_SWITCH_P5_6);
-    P7PCR = (uint8_t)(KB_R0_P7_1 | KB_R1_P7_2 | KB_R2_P7_3 | KB_R5_P7_0);
+    P5PCR = (uint8_t)(KB_R4_P5_3 | KB_R5_P5_4 | CONN_MODE_SWITCH_P5_5 | OS_MODE_SWITCH_P5_6);
+    P7PCR = (uint8_t)(KB_R0_P7_0 | KB_R1_P7_1 | KB_R2_P7_2 | KB_R3_P7_3);
 
     if (DEBUG) {
         // UART TXD conflicts with CONN_MODE_SWITCH

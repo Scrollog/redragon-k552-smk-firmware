@@ -1,5 +1,12 @@
 #include "kbdef.h"
 #include "user_matrix.h"
+#include "delay.h"
+
+// Entre um passo e outro as colunas ficam em nivel baixo (post_scan) ou no PWM dos
+// LEDs, entao a linha de uma tecla segurada comeca a leitura em nivel baixo. Com
+// TODAS as colunas em alto, esperamos o pull-up devolver as 6 linhas ao alto antes
+// de baixar a coluna que sera lida. Sem isso a tecla aparece em outras colunas.
+#define ROW_RECOVERY_US 40
 
 void user_matrix_pre_scan(uint8_t col)
 {
@@ -8,6 +15,8 @@ void user_matrix_pre_scan(uint8_t col)
     P2 |= (uint8_t)(KB_C14_P2_0 | KB_C13_P2_1 | KB_C12_P2_2 | KB_C11_P2_3 | KB_C10_P2_4 | KB_C9_P2_5);
     P3 |= (uint8_t)(KB_C8_P3_0 | KB_C7_P3_1 | KB_C6_P3_2 | KB_C5_P3_3 | KB_C4_P3_4 | KB_C3_P3_5);
     P5 |= (uint8_t)(KB_C0_P5_0 | KB_C1_P5_1 | KB_C2_P5_2);
+
+    delay_us(ROW_RECOVERY_US);
 
     // set current (!) column to low
     switch (col) {

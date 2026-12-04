@@ -6,6 +6,9 @@
 #define MATRIX_ROWS 6
 #define MATRIX_COLS 17
 
+// as linhas ja foram recuperadas em user_matrix_pre_scan; basta a coluna assentar
+#define MATRIX_SETTLE_US 10
+
 // Row Pin Bits
 #define KB_R0_P7_0 _P7_0
 #define KB_R1_P7_1 _P7_1

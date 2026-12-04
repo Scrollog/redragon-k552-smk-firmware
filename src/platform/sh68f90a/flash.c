@@ -19,7 +19,7 @@
 
 static uint8_t flash_read(uint16_t addr)
 {
-    __code uint8_t *p = (__code uint8_t *)addr;
+    const __code uint8_t *p = (const __code uint8_t *)addr;
     return *p;
 }
 
