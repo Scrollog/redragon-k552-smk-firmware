@@ -112,7 +112,7 @@ cc_base_args = [
     '--model-small',
     '--xram-size', '0x1000',
     '--xram-loc', '0x0000',
-    '--code-size', '0xe600', # cap code below the flash record sectors (flash.h) + bootloader
+    '--code-size', '0xe200', # cap code below the flash record sectors (flash.h) + bootloader
     '--opt-code-speed',
     '--out-fmt-ihx',
 

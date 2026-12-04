@@ -418,8 +418,13 @@ __bit                      usb_remote_wakeup;
 uint8_t __xdata            idle_time;
 usb_ep0_state_t __xdata    usb_ep0_state;
 
+// Counts USB resets (the PC found the keyboard again): the main loop compares it to stop
+// a macro that is playing.
+volatile uint8_t __xdata usb_reset_count;
+
 void usb_init()
 {
+    usb_reset_count++;
     usb_device_state     = USB_DEVICE_STATE_DEFAULT;
     received_usb_addr    = 0;
     active_configuration = 0;

@@ -5,8 +5,8 @@
 // On-chip flash is 128 x 512-byte sectors (64K). The bootloader occupies the top 4K
 // (0xF000-0xFFFF), and the flasher stores the app's reset-vector redirect at 0xEFFC
 // (sector 119) which the bootloader uses to enter the app - so sector 119 must NEVER
-// be erased. We use the sector just below it, and cap the linker (--code-size 0xEC00)
-// so no program code is ever placed here.
+// be erased. We use the sectors just below it, and cap the linker (--code-size, see
+// flash.h) so no program code is ever placed there.
 //
 // Each record owns one 512-byte sector (addresses in flash.h); the linker cap keeps
 // program code below the lowest one.
@@ -67,7 +67,7 @@ static bool flash_record_header_ok(void)
     return flash_read(flash_addr + 2) == (uint8_t)(flash_len & 0xff) && flash_read(flash_addr + 3) == (uint8_t)(flash_len >> 8);
 }
 
-bool flash_record_load(void)
+static bool flash_record_valid(void)
 {
     __xdata uint16_t i;
     __xdata uint16_t sum = 0;
@@ -81,7 +81,34 @@ bool flash_record_load(void)
     if (flash_read(flash_addr + REC_HDR + flash_len) != (uint8_t)(sum & 0xff)) {
         return false;
     }
-    if (flash_read(flash_addr + REC_HDR + flash_len + 1) != (uint8_t)(sum >> 8)) {
+    return flash_read(flash_addr + REC_HDR + flash_len + 1) == (uint8_t)(sum >> 8);
+}
+
+uint8_t flash_record_byte(uint16_t i)
+{
+    return flash_read(flash_addr + REC_HDR + i);
+}
+
+static bool flash_record_same(void)
+{
+    __xdata uint16_t i;
+
+    if (!flash_record_valid()) {
+        return false;
+    }
+    for (i = 0; i < flash_len; i++) {
+        if (flash_read(flash_addr + REC_HDR + i) != flash_ptr[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool flash_record_load(void)
+{
+    __xdata uint16_t i;
+
+    if (!flash_record_valid()) {
         return false;
     }
 
@@ -102,20 +129,13 @@ void flash_record_erase(void)
 void flash_record_save(void)
 {
     __xdata uint16_t i;
-    __xdata uint16_t sum  = 0;
-    __xdata bool     same = flash_record_header_ok();
+    __xdata uint16_t sum = 0;
 
+    if (flash_record_same()) {
+        return; // avoids wear
+    }
     for (i = 0; i < flash_len; i++) {
         sum += flash_ptr[i];
-        if (same && flash_read(flash_addr + REC_HDR + i) != flash_ptr[i]) {
-            same = false;
-        }
-    }
-    if (same && (flash_read(flash_addr + REC_HDR + flash_len) != (uint8_t)(sum & 0xff) || flash_read(flash_addr + REC_HDR + flash_len + 1) != (uint8_t)(sum >> 8))) {
-        same = false;
-    }
-    if (same) {
-        return; // avoids wear
     }
 
     // The SH68F90A only programs bytes right after a sector erase, so each change

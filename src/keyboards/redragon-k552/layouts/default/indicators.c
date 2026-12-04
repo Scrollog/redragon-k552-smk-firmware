@@ -2,6 +2,7 @@
 #include "kbdef.h"
 #include "pwm.h"
 #include "settings.h"
+#include "matrix.h"
 #include "app.h"
 #include <string.h>
 #ifdef RF_ENABLED
@@ -47,6 +48,9 @@ typedef enum {
     FX_VERTICAL,
     FX_SOLID,
     FX_CUSTOM, // one color per key (app_colors)
+    FX_BREATHING, // the next three use the solid color
+    FX_WAVE,
+    FX_REACTIVE, // lights the pressed keys
     FX_COUNT
 } led_effect_t;
 
@@ -58,6 +62,9 @@ _Static_assert(LED_GEOMETRY_ROWS == LED_ROWS && LED_GEOMETRY_COLS == LED_COLS, "
 
 static __xdata uint8_t led_fb[LED_ROWS][3][LED_COLS];
 static __xdata uint8_t led_ul_fb[3][LED_COLS];
+
+// FX_REACTIVE: light left on each key
+static __xdata uint8_t led_heat[LED_ROWS][LED_COLS];
 
 static __xdata uint8_t led_row;
 static __xdata uint8_t led_color;
@@ -80,7 +87,10 @@ static __xdata uint8_t          regen_done;
 __xdata uint8_t rgb_rx_buf[RGB_REPORT_SIZE];
 volatile uint8_t host_rgb_pending = 0;
 __xdata volatile uint8_t host_rgb_active = 0;
-static __xdata uint16_t boot_ignore_rgb; // ~18 s immunity at boot (counts full scans)
+// PC colors are ignored for ~1 s after power up, so the own effect shows first. Counts full
+// scans (~4.5 ms each). It was 4000 (~18 s) until version 2.
+#define BOOT_IGNORE_RGB_SCANS 220
+static __xdata uint16_t boot_ignore_rgb;
 
 // After ~5 s without frames from the PC, the keyboard returns to its own effect. host_idle
 // counts blocks of 16 scans (~72 ms): the ISR adds, the main loop clears (one byte each).
@@ -137,7 +147,7 @@ void settings_clamp(void)
 void indicators_factory_reset()
 {
     settings_defaults();
-    settings_touch();
+    settings_touch(SETTINGS_ALL);
 }
 
 void indicators_start()
@@ -155,7 +165,7 @@ void indicators_start()
     // EXPLICITLY INITIALIZE XRAM VARIABLES
     host_rgb_pending = 0;
     host_rgb_active  = 0;
-    boot_ignore_rgb  = 4000;
+    boot_ignore_rgb  = BOOT_IGNORE_RGB_SCANS;
 
     host_idle        = 0;
     host_idle_div    = 0;
@@ -163,6 +173,13 @@ void indicators_start()
     settings_defaults();
     settings_load();
     settings_clamp();
+    settings_mark_saved(); // a corrected value is not an unsaved change
+
+    for (uint8_t r = 0; r < LED_ROWS; r++) {
+        for (uint8_t c = 0; c < LED_COLS; c++) {
+            led_heat[r][c] = 0;
+        }
+    }
 
     indicators_pwm_enable();
 }
@@ -171,7 +188,7 @@ void indicators_start()
 void indicators_toggle()
 {
     user_settings.led_power = !user_settings.led_power;
-    settings_touch();
+    settings_touch(SETTINGS_FIELD(led_power));
 }
 
 void indicators_next_effect()
@@ -180,7 +197,7 @@ void indicators_next_effect()
         user_settings.led_effect = 0;
     }
     user_settings.led_power = 1;
-    settings_touch();
+    settings_touch(SETTINGS_FIELD(led_effect) | SETTINGS_FIELD(led_power));
 }
 
 void indicators_prev_effect()
@@ -191,7 +208,7 @@ void indicators_prev_effect()
         user_settings.led_effect--;
     }
     user_settings.led_power = 1;
-    settings_touch();
+    settings_touch(SETTINGS_FIELD(led_effect) | SETTINGS_FIELD(led_power));
 }
 
 void indicators_brightness_up()
@@ -201,7 +218,7 @@ void indicators_brightness_up()
     } else {
         user_settings.led_brightness = (uint8_t)(user_settings.led_brightness + LED_BRIGHTNESS_STEP);
     }
-    settings_touch();
+    settings_touch(SETTINGS_FIELD(led_brightness));
 }
 
 void indicators_brightness_down()
@@ -211,7 +228,7 @@ void indicators_brightness_down()
     } else {
         user_settings.led_brightness = (uint8_t)(user_settings.led_brightness - LED_BRIGHTNESS_STEP);
     }
-    settings_touch();
+    settings_touch(SETTINGS_FIELD(led_brightness));
 }
 
 void indicators_speed_up()
@@ -219,7 +236,7 @@ void indicators_speed_up()
     if (user_settings.led_speed < LED_SPEED_MAX) {
         user_settings.led_speed++;
     }
-    settings_touch();
+    settings_touch(SETTINGS_FIELD(led_speed));
 }
 
 void indicators_speed_down()
@@ -227,7 +244,7 @@ void indicators_speed_down()
     if (user_settings.led_speed > LED_SPEED_MIN) {
         user_settings.led_speed--;
     }
-    settings_touch();
+    settings_touch(SETTINGS_FIELD(led_speed));
 }
 
 void indicators_ul_next_effect()
@@ -235,7 +252,7 @@ void indicators_ul_next_effect()
     if (++user_settings.ul_effect > FX_OFF) {
         user_settings.ul_effect = 0;
     }
-    settings_touch();
+    settings_touch(SETTINGS_FIELD(ul_effect));
 }
 
 void indicators_ul_prev_effect()
@@ -245,7 +262,7 @@ void indicators_ul_prev_effect()
     } else {
         user_settings.ul_effect--;
     }
-    settings_touch();
+    settings_touch(SETTINGS_FIELD(ul_effect));
 }
 
 void indicators_ul_brightness_up()
@@ -255,7 +272,7 @@ void indicators_ul_brightness_up()
     } else {
         user_settings.ul_brightness = (uint8_t)(user_settings.ul_brightness + LED_BRIGHTNESS_STEP);
     }
-    settings_touch();
+    settings_touch(SETTINGS_FIELD(ul_brightness));
 }
 
 void indicators_ul_brightness_down()
@@ -265,7 +282,7 @@ void indicators_ul_brightness_down()
     } else {
         user_settings.ul_brightness = (uint8_t)(user_settings.ul_brightness - LED_BRIGHTNESS_STEP);
     }
-    settings_touch();
+    settings_touch(SETTINGS_FIELD(ul_brightness));
 }
 
 void indicators_ul_speed_up()
@@ -273,7 +290,7 @@ void indicators_ul_speed_up()
     if (user_settings.ul_speed < LED_SPEED_MAX) {
         user_settings.ul_speed++;
     }
-    settings_touch();
+    settings_touch(SETTINGS_FIELD(ul_speed));
 }
 
 void indicators_ul_speed_down()
@@ -281,7 +298,7 @@ void indicators_ul_speed_down()
     if (user_settings.ul_speed > LED_SPEED_MIN) {
         user_settings.ul_speed--;
     }
-    settings_touch();
+    settings_touch(SETTINGS_FIELD(ul_speed));
 }
 
 void indicators_pre_update()
@@ -307,6 +324,46 @@ void indicators_pre_update()
 //
 // It is a separate (leaf) function on purpose: the temporaries stay in the
 // overlay area and use no internal RAM, which is almost full.
+// Lock keys show their state: the Caps Lock and Scroll Lock LEDs are dark while those are
+// off (PC LED report: bit 1 Caps, bit 2 Scroll), and the Windows key LED is dark while that
+// key is locked. The key is found by its code on layer
+// 0, so this follows a remapped key. Main loop only. One argument only (row x 17 + column):
+// a second one would need internal RAM, which is full.
+static bool led_key_dark(uint8_t cell)
+{
+    __xdata uint16_t code = ((__xdata uint16_t *)app_keymap)[cell];
+
+    if (code == KC_CAPS_LOCK) {
+        return !(keyboard_state.led_state & (1 << 1));
+    }
+    if (code == KC_SCROLL_LOCK) {
+        return !(keyboard_state.led_state & (1 << 2));
+    }
+    if (code == KC_LEFT_GUI || code == KC_RIGHT_GUI) {
+        return kb_win_locked();
+    }
+    return false;
+}
+
+// The same rule for colors from the PC. The dark keys are listed before each frame is
+// unpacked, and the frame is written already without them: darkening them afterwards let
+// them light up for a few milliseconds on every frame (flicker). This is kept apart from
+// led_unpack_host_frame() so that one stays a leaf (no internal RAM).
+static __xdata bool led_dark_map[LED_ROWS][LED_COLS];
+
+static void led_update_dark_map()
+{
+    __xdata uint8_t r, c;
+    __xdata uint8_t cell = 0;
+
+    for (r = 0; r < LED_ROWS; r++) {
+        for (c = 0; c < LED_COLS; c++) {
+            led_dark_map[r][c] = led_key_dark(cell);
+            cell++;
+        }
+    }
+}
+
 static void led_unpack_host_frame()
 {
     __xdata uint8_t *src;
@@ -324,6 +381,13 @@ static void led_unpack_host_frame()
 
         for (r = 0; r < LED_ROWS; r++) {
             for (c = 0; c < LED_COLS; c++) {
+                if (led_dark_map[r][c]) {
+                    // never written lit, not even for a moment
+                    led_fb[r][0][c] = 0;
+                    led_fb[r][1][c] = 0;
+                    led_fb[r][2][c] = 0;
+                    continue;
+                }
                 led_fb[r][1][c] = SCALE_BRI(src[offset + c]);                  // Green
                 led_fb[r][0][c] = SCALE_BRI(src[offset + LED_COLS + c]);       // Red
                 led_fb[r][2][c] = SCALE_BRI(src[offset + (LED_COLS * 2) + c]); // Blue
@@ -340,7 +404,10 @@ void indicators_task()
 {
     uint8_t budget = REGEN_MAX_PER_TASK;
 
-    led_unpack_host_frame();
+    if (host_rgb_pending) {
+        led_update_dark_map();
+        led_unpack_host_frame();
+    }
     if (host_rgb_active && host_idle >= HOST_IDLE_LIMIT) {
         host_rgb_active = 0; // the PC stopped sending colors
     }
@@ -403,16 +470,95 @@ void indicators_post_update()
     indicators_pwm_enable();
 }
 
+// Esc and the up arrow have repeated positions in the matrix (layout.c), and it is not
+// known which one has the LED: they are all treated as the same key.
+static bool led_same_key(uint8_t row, uint8_t col)
+{
+    return (row == 0 && col < 2) || (row == 4 && col >= 14);
+}
+
+// Key press (main loop).
+void indicators_key_pressed(uint8_t row, uint8_t col)
+{
+    __xdata uint8_t c;
+
+    if (user_settings.led_effect != FX_REACTIVE) {
+        return;
+    }
+    led_heat[row][col] = 255;
+    if (led_same_key(row, col)) {
+        for (c = 0; c < LED_COLS; c++) {
+            if (led_same_key(row, c)) {
+                led_heat[row][c] = 255;
+            }
+        }
+    }
+}
+
+static bool led_key_held(uint8_t row, uint8_t col)
+{
+    __xdata uint8_t cols = matrix_get_col(col);
+
+    if (row == 0 && col < 2) {
+        cols |= matrix_get_col(col ^ 1);
+    } else if (row == 4 && col >= 14) {
+        cols = matrix_get_col(14);
+        cols |= matrix_get_col(15);
+        cols |= matrix_get_col(16);
+    }
+    return cols & (1 << row);
+}
+
+// 0 -> 254 -> 0 while v goes from 0 to 255
+static uint8_t led_triangle(uint8_t v)
+{
+    return (v < 128) ? (uint8_t)(v << 1) : (uint8_t)((uint8_t)(255 - v) << 1);
+}
+
+// How bright the current LED is in the effects that use the solid color (0 to 255).
+static uint8_t led_level(void)
+{
+    __xdata uint8_t level;
+
+    switch (user_settings.led_effect) {
+        case FX_BREATHING:
+            return led_triangle(led_phase);
+        case FX_WAVE:
+            // a band half the keyboard wide, from left to right
+            level = led_triangle((uint8_t)(led_phase - col_hue[regen_col]));
+            return (level < 128) ? 0 : (uint8_t)((level - 128) << 1);
+        case FX_REACTIVE:
+            level = led_heat[regen_row][regen_col];
+            if (led_key_held(regen_row, regen_col)) {
+                level = 255;
+            } else if (level > (uint8_t)(user_settings.led_speed << 1)) {
+                level -= (uint8_t)(user_settings.led_speed << 1);
+            } else {
+                level = 0;
+            }
+            led_heat[regen_row][regen_col] = level;
+            return level;
+        default:
+            return 255;
+    }
+}
+
 static void led_regen_one()
 {
     static __xdata uint16_t color_pos;
+    static __xdata uint8_t  level;
 
     if (host_rgb_active) {
         return;
     }
 
     if (regen_row < LED_ROWS) {
-        if (user_settings.led_effect == FX_SOLID) {
+        if (led_key_dark((uint8_t)(regen_row * LED_COLS + regen_col))) {
+            // decided first, so the LED is never written lit, not even for a moment
+            led_fb[regen_row][0][regen_col] = 0;
+            led_fb[regen_row][1][regen_col] = 0;
+            led_fb[regen_row][2][regen_col] = 0;
+        } else if (user_settings.led_effect == FX_SOLID) {
             led_fb[regen_row][0][regen_col] = SCALE_BRI(user_settings.led_r);
             led_fb[regen_row][1][regen_col] = SCALE_BRI(user_settings.led_g);
             led_fb[regen_row][2][regen_col] = SCALE_BRI(user_settings.led_b);
@@ -422,6 +568,12 @@ static void led_regen_one()
             led_fb[regen_row][0][regen_col] = SCALE_BRI(app_colors[color_pos]);
             led_fb[regen_row][1][regen_col] = SCALE_BRI(app_colors[color_pos + 1]);
             led_fb[regen_row][2][regen_col] = SCALE_BRI(app_colors[color_pos + 2]);
+        } else if (user_settings.led_effect > FX_CUSTOM && user_settings.led_effect < FX_OFF) {
+            level = led_level();
+
+            led_fb[regen_row][0][regen_col] = SCALE_BRI(((uint16_t)user_settings.led_r * level) >> 8);
+            led_fb[regen_row][1][regen_col] = SCALE_BRI(((uint16_t)user_settings.led_g * level) >> 8);
+            led_fb[regen_row][2][regen_col] = SCALE_BRI(((uint16_t)user_settings.led_b * level) >> 8);
         } else if (user_settings.led_effect < FX_OFF) {
             uint8_t h;
 

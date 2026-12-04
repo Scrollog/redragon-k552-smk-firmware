@@ -81,7 +81,7 @@ def main():
         return r
 
     base = ['--Werror', '--std-c23', '-mmcs51', '--model-small', '--xram-size', '0x1000', '--xram-loc', '0x0000',
-            '--code-size', '0xe600', '--opt-code-speed', '--out-fmt-ihx', '-DSMK_VERSION=alpha']
+            '--code-size', '0xe200', '--opt-code-speed', '--out-fmt-ihx', '-DSMK_VERSION=alpha']
     if not a.sixkro:
         base.append('-DNKRO_ENABLE=1')
     base.append('-DDEBUG=1')

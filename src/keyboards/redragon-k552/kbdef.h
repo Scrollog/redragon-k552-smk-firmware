@@ -178,7 +178,7 @@
 #define BOOT_RESET_ROW  1 // Backspace
 #define BOOT_RESET_COL  13
 #define APP_REPORT_SIZE 32 // includes the report id
-#define LED_EFFECT_COUNT 5
+#define LED_EFFECT_COUNT 8
 
 enum custom_keycodes {
     LNK_24G = SAFE_RANGE,

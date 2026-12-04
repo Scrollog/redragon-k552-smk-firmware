@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 // Persistent user settings, stored as one blob in flash (see settings.c / flash.h).
@@ -31,8 +33,17 @@ void settings_load(void);
 // Persists the current `user_settings` (no-op if it already matches what's stored).
 void settings_save(void);
 
-// Marks the settings as changed; settings_task() saves only after a few seconds without
-// new changes, so the flash is not worn on every key press.
-void settings_touch(void);
+// Marks some fields as changed (bit n = byte n of the struct): only those are stored, so
+// values that are just being tested are not saved with them. settings_task() writes only
+// after a few seconds without new changes, so the flash is not worn on every key press.
+#define SETTINGS_FIELD(f) ((uint16_t)1 << offsetof(user_settings_t, f))
+#define SETTINGS_ALL      0xFFFFu
+void settings_touch(uint16_t fields);
 void settings_task(uint8_t tick); // tick: scan counter (~4.5 ms)
 void settings_flush(void);        // saves now if there is a pending change
+
+// Considers the current values as the stored ones, without writing them.
+void settings_mark_saved(void);
+
+// True iff the current values are the stored ones (or about to be, by settings_task()).
+bool settings_is_saved(void);

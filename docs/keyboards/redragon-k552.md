@@ -2,9 +2,11 @@
 
 Everything known about this keyboard and how to run the SMK firmware on it.
 
-**Status of the current version:** written to the keyboard and verified by reading the
-chip back. The Fn keys, macros and app commands were tested in the emulator. A full test
-on the real keyboard has not been recorded here yet.
+**On the keyboard:** version 1, written and verified by reading the chip back. INFO was
+tested on the real keyboard; the Fn keys, macros and other app commands only in the emulator.
+
+**In this source:** version 2 (4 layers, more effects, repeating macros). It is **not on
+the keyboard yet** and was tested only in the emulator.
 
 ## Summary
 
@@ -38,16 +40,30 @@ on the real keyboard has not been recorded here yet.
 
 - Windows decides which programs F1, F2, F3, F4 and F12 open.
 - The Windows key lock is cleared when the keyboard loses power.
-- Light settings are saved automatically about 2 seconds after the last change.
+- Light settings are saved automatically about 2 seconds after the last change. Only what
+  the Fn key changed is saved.
+- Layers 2 and 3 (Fn 2 and Fn 3) start empty. The app chooses their keys.
 - While SignalRGB controls the lights, changing the effect or speed has no visible
   result. Brightness and LEDs on/off still work.
 - **Factory reset:** plug in the cable while holding Backspace. This erases the settings,
-  remapped keys, colors and macros.
+  remapped keys, colors and macros. The number of the keyboard is kept.
 
 ## Light effects
 
-Radial, horizontal, vertical, solid color and one color per key. The last two use colors
-chosen by the app.
+In this order: radial, horizontal, vertical, solid color, one color per key, breathing,
+wave and reaction to key press. The app chooses the colors of the last five.
+
+Lock keys show their state, in every effect and also with SignalRGB colors:
+
+| Key | LED |
+|---|---|
+| Caps Lock | dark while Caps Lock is off |
+| Scroll Lock | dark while Scroll Lock is off |
+| Windows | dark while the key is locked (Fn+Windows) |
+
+The PC tells the keyboard whether Caps Lock and Scroll Lock are on. The keys are found by
+their code on layer 0, so a remapped key keeps this behavior. Colors from the PC are
+written already without these keys, so they do not flicker.
 
 ## MCU pins
 
@@ -119,15 +135,19 @@ Live colors arrive through endpoint 2, at about 12 frames per second at most.
 
 | Address | Content |
 |---|---|
-| `0x0000` to `0xE5FF` | program (capped by the linker) |
+| `0x0000` to `0xE1FF` | program (capped by the linker) |
+| `0xE200` | number of the keyboard |
+| `0xE400` | keymap, layers 2 and 3 |
 | `0xE600` | macros |
 | `0xE800` | per-key colors |
-| `0xEA00` | keymap |
+| `0xEA00` | keymap, layers 0 and 1 |
 | `0xEC00` | light settings |
 | `0xEFFC` | jump used by the bootloader: **never erase this sector** |
 | `0xF000` to `0xFFFF` | bootloader |
 
 Flashing the firmware again erases everything that was saved.
+
+Version 2 uses 28,193 bytes of program and 3,714 of the 4,096 bytes of external RAM.
 
 Internal RAM is almost full. New variables should be `__xdata`, and code that runs in an
 interrupt must not use the memory area the compiler shares between functions (overlay).
@@ -151,7 +171,14 @@ needed:
 python tools/build_windows.py
 ```
 
-The result is `build_redragon-k552/redragon-k552_default_smk.hex`. With Meson and Ninja:
+The result is `build_redragon-k552/redragon-k552_default_smk.hex`. **That folder has the
+version that is on the keyboard**, so version 2 goes in another one:
+
+```powershell
+python tools/build_windows.py --out build_k552_v2
+```
+
+With Meson and Ninja:
 
 ```powershell
 meson setup build
@@ -163,8 +190,9 @@ meson compile -C build redragon-k552_default_smk.hex
 The MCU emulator is in `tools/emulador_k552`. Each test takes a few minutes.
 
 ```powershell
-python tools/emulador_k552/test_fn_app.py
-python tools/emulador_k552/test_leds.py
+python tools/emulador_k552/test_fn_app.py build_k552_v2
+python tools/emulador_k552/test_leds.py build_k552_v2
+python tools/emulador_k552/test_v2.py build_k552_v2
 ```
 
 To look for ghost keys on the real keyboard, under the same load as SignalRGB:
@@ -226,4 +254,4 @@ USB device.
 - `delay_ms()` lasts only about 1 ms, whatever value is requested: `delay_us()` uses
   registers R6 and R7, where the compiler keeps the count. It was not fixed because the
   version tested on the keyboard already behaved this way.
-- After power up, SignalRGB colors are ignored for about 18 seconds.
+- After power up, SignalRGB colors are ignored for about 1 second (18 seconds in version 1).
