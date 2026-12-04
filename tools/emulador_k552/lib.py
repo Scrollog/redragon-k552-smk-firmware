@@ -1,4 +1,4 @@
-"""Funcoes comuns dos testes do K552: liga o teclado simulado, aperta teclas e le os reports."""
+"""Shared helpers of the K552 tests: boots the emulated keyboard, presses keys and reads the reports."""
 import os,re,sys
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
 from emu import Emu

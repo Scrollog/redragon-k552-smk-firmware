@@ -1,12 +1,12 @@
-"""Compila o firmware no Windows so com Python e SDCC (sem Nix, Meson, Ninja ou gcc).
+"""Builds the firmware on Windows with Python and SDCC only (no Nix, Meson, Ninja or gcc).
 
-Uso:  python tools/build_windows.py                       (redragon-k552)
-      python tools/build_windows.py nuphy-air60 --out build_nuphy
-      python tools/build_windows.py --6kro                (sem NKRO)
+Usage: python tools/build_windows.py                       (redragon-k552)
+       python tools/build_windows.py nuphy-air60 --out build_nuphy
+       python tools/build_windows.py --6kro               (without NKRO)
 
-O resultado e <pasta>/<teclado>_default_smk.hex. Segue as mesmas opcoes e a mesma
-ordem de arquivos do meson.build: ao mudar um, mude o outro.
-SDCC testado: 4.6.0 (https://sdcc.sourceforge.net/).
+The result is <folder>/<keyboard>_default_smk.hex. It uses the same options and the same
+file order as meson.build: when one changes, change the other.
+Tested with SDCC 4.6.0 (https://sdcc.sourceforge.net/).
 """
 import argparse
 import math
@@ -18,7 +18,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'src')
 
-# teclado: (VID, PID, usa radio, (linhas, colunas, centro x2, centro y2) dos LEDs)
+# keyboard: (VID, PID, has radio, LED (rows, columns, centre x2, centre y2))
 KEYBOARDS = {
     'example': ('0x258a', '0xdead', False, None),
     'nuphy-air60': ('0x1209', '0x5552', True, (5, 16, 13, 4)),
@@ -39,11 +39,11 @@ def find_sdcc():
     for p in [os.path.dirname(exe) if exe else '', r'C:\Program Files\SDCC\bin', r'C:\Program Files (x86)\SDCC\bin']:
         if p and os.path.exists(os.path.join(p, 'sdcc.exe' if os.name == 'nt' else 'sdcc')):
             return p
-    sys.exit('SDCC nao encontrado. Instale em https://sdcc.sourceforge.net/')
+    sys.exit('SDCC not found. Install it from https://sdcc.sourceforge.net/')
 
 
 def geometry(rows, cols, cx2, cy2, led_map):
-    """O mesmo resultado de utils/led_geometry_gen.c."""
+    """Same result as utils/led_geometry_gen.c."""
     phys = [list(range(cols)) for _ in range(rows)]
     if os.path.exists(led_map):
         n = [int(x) for x in open(led_map).read().split()]
@@ -62,7 +62,7 @@ def geometry(rows, cols, cx2, cy2, led_map):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('keyboard', nargs='?', default='redragon-k552', choices=sorted(KEYBOARDS))
-    ap.add_argument('--out', help='pasta de saida (padrao: build_<teclado>)')
+    ap.add_argument('--out', help='output folder (default: build_<keyboard>)')
     ap.add_argument('--6kro', dest='sixkro', action='store_true')
     a = ap.parse_args()
     kb = a.keyboard
@@ -77,7 +77,7 @@ def main():
     def run(cmd, **kw):
         r = subprocess.run([os.path.join(sdcc, cmd[0])] + cmd[1:], env=env, **kw)
         if r.returncode:
-            sys.exit('ERRO em: ' + ' '.join(cmd))
+            sys.exit('FAILED: ' + ' '.join(cmd))
         return r
 
     base = ['--Werror', '--std-c23', '-mmcs51', '--model-small', '--xram-size', '0x1000', '--xram-loc', '0x0000',

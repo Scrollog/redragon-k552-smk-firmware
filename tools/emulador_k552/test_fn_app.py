@@ -1,4 +1,4 @@
-"""Teclas Fn, protocolo do app, macros e gravacao.  Uso: python test_fn_app.py [pasta do build]"""
+"""Fn keys, app protocol, macros and storage.  Usage: python test_fn_app.py [build folder]"""
 import sys
 import lib
 from lib import *

@@ -1,4 +1,4 @@
-"""Cores por tecla, cor unica e volta ao efeito proprio.  Uso: python test_leds.py [pasta do build]"""
+"""Per-key colors, solid color and return to the own effect.  Usage: python test_leds.py [build folder]"""
 import re,sys,os
 import lib
 from lib import *
@@ -14,7 +14,7 @@ bad=[(r,c) for r in range(6) for c in range(17) if px(r,c)!=exp(r,c)]
 ck('custom colors reach every LED',not bad,bad[:5])
 wrreg(e,0,7,bytes([10,20,30])); wrreg(e,0,0,bytes([3])); run(e,900)
 ck('solid color',all(px(r,c)==(9,19,29) for r in range(6) for c in range(17)),px(0,0))
-# quadro do PC -> volta sozinho (timer reduzido pelo proprio firmware)
+# PC frame, then back to the own effect
 run(e,19000)
 f=bytes([8])+bytes([200]*306); parts=[f[i:i+64] for i in range(0,len(f),64)]
 for p in parts: e.outq.append(p)

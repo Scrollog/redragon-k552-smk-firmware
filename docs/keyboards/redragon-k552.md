@@ -1,81 +1,81 @@
 # Redragon K552 ABNT2 (SH68F90A)
 
-Tudo o que se sabe sobre este teclado e como usar o firmware SMK nele.
+Everything known about this keyboard and how to run the SMK firmware on it.
 
-**Situação da versão atual:** gravada no teclado e conferida lendo o chip de volta. As
-teclas Fn, os macros e os comandos do app foram testados no simulador. O teste completo
-no teclado real ainda não foi registrado aqui.
+**Status of the current version:** written to the keyboard and verified by reading the
+chip back. The Fn keys, macros and app commands were tested in the emulator. A full test
+on the real keyboard has not been recorded here yet.
 
-## Resumo
+## Summary
 
-| Item | Valor |
+| Item | Value |
 |---|---|
-| Chip | SinoWealth SH68F90A (também marcado BYK916) |
-| Memória do programa | 64 KB |
-| USB | VID `0x1209`, PID `0x5552` (o mesmo do NuPhy Air60) |
-| Teclas e LEDs | matriz de 6 linhas x 17 colunas, um LED RGB por posição |
-| Opções do chip | `A4E063C00F000088` |
-| Modo sem fio | o código do rádio é compilado, mas não foi testado neste teclado |
-| Plugin do SignalRGB | `Redragon_K552_RGB.js` |
-| Comandos para um app | [redragon-k552-app.md](redragon-k552-app.md) |
+| MCU | SinoWealth SH68F90A (also labeled BYK916) |
+| Program memory | 64 KB |
+| USB | VID `0x1209`, PID `0x5552` (same as the NuPhy Air60) |
+| Keys and LEDs | 6 rows x 17 columns matrix, one RGB LED per position |
+| Code options | `A4E063C00F000088` |
+| Wireless | the radio code is compiled in, but untested on this keyboard |
+| SignalRGB plugin | `Redragon_K552_RGB.js` |
+| Commands for an app | [redragon-k552-app.md](redragon-k552-app.md) |
 
-## Teclas Fn
+## Fn keys
 
-| Fn + | O que faz |
+| Fn + | Action |
 |---|---|
-| Esc | reinicia o teclado (não o PC) |
-| F1 / F2 / F3 | Explorer / navegador / calculadora |
-| F4 | player de mídia |
-| F5 / F6 | música anterior / próxima |
-| F7 / F8 | tocar ou pausar / parar |
-| F9 / F10 / F11 | mudo / volume − / volume + |
+| Esc | restart the keyboard (not the PC) |
+| F1 / F2 / F3 | file explorer / browser / calculator |
+| F4 | media player |
+| F5 / F6 | previous / next track |
+| F7 / F8 | play or pause / stop |
+| F9 / F10 / F11 | mute / volume down / volume up |
 | F12 | e-mail |
-| Espaço | liga ou apaga os LEDs |
-| Seta para cima / baixo | mais / menos luz |
-| Seta esquerda / direita | efeito mais lento / mais rápido |
-| Windows | trava ou libera a tecla Windows |
-| Insert | próximo efeito |
+| Space | LEDs on or off |
+| Up / Down arrow | more / less brightness |
+| Left / Right arrow | slower / faster effect |
+| Windows | lock or unlock the Windows key |
+| Insert | next effect |
 
-- O Windows escolhe quais programas F1, F2, F3, F4 e F12 abrem.
-- A trava da tecla Windows some ao desligar o teclado.
-- Os ajustes de luz são gravados sozinhos uns 2 segundos depois da última mudança.
-- Enquanto o SignalRGB controla as luzes, trocar efeito ou velocidade não muda nada na
-  hora. Brilho e liga/apaga continuam valendo.
-- **Voltar ao padrão de fábrica:** ligue o cabo segurando Backspace. Isso apaga os ajustes,
-  as teclas trocadas, as cores e os macros.
+- Windows decides which programs F1, F2, F3, F4 and F12 open.
+- The Windows key lock is cleared when the keyboard loses power.
+- Light settings are saved automatically about 2 seconds after the last change.
+- While SignalRGB controls the lights, changing the effect or speed has no visible
+  result. Brightness and LEDs on/off still work.
+- **Factory reset:** plug in the cable while holding Backspace. This erases the settings,
+  remapped keys, colors and macros.
 
-## Efeitos de luz
+## Light effects
 
-Radial, horizontal, vertical, cor única e uma cor por tecla. Os dois últimos usam cores
-escolhidas pelo app.
+Radial, horizontal, vertical, solid color and one color per key. The last two use colors
+chosen by the app.
 
-## Ligações do chip
+## MCU pins
 
-### Linhas das teclas (entradas com pull-up)
+### Key rows (inputs with pull-up)
 
-| Linha | Pino | Teclas |
+| Row | Pin | Keys |
 |---|---|---|
-| 0 | P7.0 | Esc e F1 a F12 |
-| 1 | P7.1 | números |
+| 0 | P7.0 | Esc and F1 to F12 |
+| 1 | P7.1 | numbers |
 | 2 | P7.2 | QWERTY |
 | 3 | P7.3 | ASDF |
 | 4 | P5.3 | ZXCV |
-| 5 | P5.4 | espaço |
+| 5 | P5.4 | space bar |
 
-### Colunas (das teclas e dos LEDs)
+### Columns (shared by keys and LEDs)
 
-| Colunas | Pinos |
+| Columns | Pins |
 |---|---|
-| 0 a 2 | P5.0, P5.1, P5.2 |
-| 3 a 8 | P3.5, P3.4, P3.3, P3.2, P3.1, P3.0 |
-| 9 a 14 | P2.5, P2.4, P2.3, P2.2, P2.1, P2.0 |
-| 15 e 16 | P1.5, P1.4 |
+| 0 to 2 | P5.0, P5.1, P5.2 |
+| 3 to 8 | P3.5, P3.4, P3.3, P3.2, P3.1, P3.0 |
+| 9 to 14 | P2.5, P2.4, P2.3, P2.2, P2.1, P2.0 |
+| 15 and 16 | P1.5, P1.4 |
 
-As mesmas colunas servem para ler as teclas e para acender os LEDs (PWM).
+The same columns are used to read the keys and to drive the LEDs (PWM).
 
-### Linhas dos LEDs
+### LED rows
 
-| Linha | Vermelho | Verde | Azul |
+| Row | Red | Green | Blue |
 |---|---|---|---|
 | 0 | P6.0 | P4.1 | P4.0 |
 | 1 | P6.1 | P0.4 | P0.3 |
@@ -84,142 +84,146 @@ As mesmas colunas servem para ler as teclas e para acender os LEDs (PWM).
 | 4 | P6.4 | P4.5 | P4.6 |
 | 5 | P6.5 | P4.3 | P4.4 |
 
-### Chaves
+### Switches
 
-| Pino | Função |
+| Pin | Function |
 |---|---|
-| P5.5 | 1 = USB, 0 = sem fio |
+| P5.5 | 1 = USB, 0 = wireless |
 | P5.6 | 1 = Mac, 0 = Windows |
 
-Com a chave na posição sem fio, o teclado **não digita pelo USB**. É de propósito.
+With the switch in the wireless position, the keyboard **does not type over USB**. This
+is intentional.
 
-### Onde fica cada tecla
+### Key positions
 
-A tabela de linhas e colunas está em
-[layout.c](../../src/keyboards/redragon-k552/layouts/default/layout.c). A tecla `\|` do
-ABNT2 está na coluna 11, mas o LED dela fica visualmente na coluna 1; isso é corrigido
-em [led.map](../../src/keyboards/redragon-k552/led.map).
+The row and column table is in
+[layout.c](../../src/keyboards/redragon-k552/layouts/default/layout.c). The ABNT2 `\|`
+key is on column 11, but its LED sits visually on column 1; this is corrected in
+[led.map](../../src/keyboards/redragon-k552/led.map).
 
-## Canais USB
+## USB channels
 
-| Report id | Uso | Usage page / usage |
+| Report id | Use | Usage page / usage |
 |---|---|---|
-| sem id | teclado (6 teclas) | `0x01` / `0x06` |
-| 2 | mídia, volume e programas | `0x0C` / `0x01` |
-| 5 | entrar no bootloader (ISP) | `0xFF00` / `0x01` |
-| 6 | teclado (NKRO) | `0x01` / `0x06` |
-| 7 | mensagens de diagnóstico | |
-| 8 | cores ao vivo (SignalRGB) | `0xFF00` / `0x02` |
-| 9 | app de configuração | `0xFF55` / `0x01` |
+| none | keyboard (6 keys) | `0x01` / `0x06` |
+| 2 | media, volume and programs | `0x0C` / `0x01` |
+| 5 | enter the bootloader (ISP) | `0xFF00` / `0x01` |
+| 6 | keyboard (NKRO) | `0x01` / `0x06` |
+| 7 | diagnostic messages | |
+| 8 | live colors (SignalRGB) | `0xFF00` / `0x02` |
+| 9 | configuration app | `0xFF55` / `0x01` |
 
-As cores ao vivo chegam pelo endpoint 2, no máximo uns 12 quadros por segundo.
+Live colors arrive through endpoint 2, at about 12 frames per second at most.
 
-## Memória
+## Memory map
 
-| Endereço | Conteúdo |
+| Address | Content |
 |---|---|
-| `0x0000` a `0xE5FF` | programa (o compilador não deixa passar disso) |
+| `0x0000` to `0xE5FF` | program (capped by the linker) |
 | `0xE600` | macros |
-| `0xE800` | cores por tecla |
-| `0xEA00` | teclas |
-| `0xEC00` | ajustes de luz |
-| `0xEFFC` | salto usado pelo bootloader: **nunca apagar este setor** |
-| `0xF000` a `0xFFFF` | bootloader |
+| `0xE800` | per-key colors |
+| `0xEA00` | keymap |
+| `0xEC00` | light settings |
+| `0xEFFC` | jump used by the bootloader: **never erase this sector** |
+| `0xF000` to `0xFFFF` | bootloader |
 
-Gravar o firmware de novo apaga tudo o que estava salvo.
+Flashing the firmware again erases everything that was saved.
 
-A RAM interna está no limite. Variáveis novas devem ser `__xdata`, e o código que roda em
-interrupção não pode usar a área de memória dividida do compilador (overlay).
+Internal RAM is almost full. New variables should be `__xdata`, and code that runs in an
+interrupt must not use the memory area the compiler shares between functions (overlay).
 
-## Por que havia teclas fantasmas, e o que foi feito
+## Ghost keys: causes and fixes
 
-| Causa | Correção |
+| Cause | Fix |
 |---|---|
-| A conta das cores e as cópias do USB rodavam na interrupção e usavam a mesma memória do envio de teclas | as contas foram para o laço principal e as cópias usam memória própria |
-| As linhas ainda estavam em nível baixo quando a coluna seguinte era lida | espera de 40 µs com todas as colunas em nível alto |
-| Uma leitura ruim já valia como tecla | a tecla precisa aparecer igual em 3 leituras seguidas |
-| A leitura das primeiras colunas podia se perder | toda coluna lida é sempre publicada |
-| Nomes errados no pull-up das linhas | corrigidos |
+| Color math and USB copies ran in interrupts and used the same memory as the key report code | the math moved to the main loop and the copies use their own memory |
+| Rows were still low when the next column was read | 40 µs wait with every column high |
+| A single bad read counted as a key press | a key must read the same in 3 scans in a row |
+| The read of the first columns could be lost | every column that is read is always published |
+| Wrong names in the row pull-up setup | corrected |
 
-## Compilar
+## Building
 
-No Windows, basta ter Python e [SDCC](https://sdcc.sourceforge.net/) (testado com 4.6.0):
+On Windows, only Python and [SDCC](https://sdcc.sourceforge.net/) (tested with 4.6.0) are
+needed:
 
 ```powershell
 python tools/build_windows.py
 ```
 
-O resultado é `build_redragon-k552/redragon-k552_default_smk.hex`. Com Meson e Ninja:
+The result is `build_redragon-k552/redragon-k552_default_smk.hex`. With Meson and Ninja:
 
 ```powershell
 meson setup build
 meson compile -C build redragon-k552_default_smk.hex
 ```
 
-## Testar sem o teclado
+## Testing without the keyboard
 
-O simulador do chip está em `tools/emulador_k552`. Cada teste leva alguns minutos.
+The MCU emulator is in `tools/emulador_k552`. Each test takes a few minutes.
 
 ```powershell
 python tools/emulador_k552/test_fn_app.py
 python tools/emulador_k552/test_leds.py
 ```
 
-Para testar teclas fantasmas no teclado real, com a mesma carga do SignalRGB:
+To look for ghost keys on the real keyboard, under the same load as SignalRGB:
 
 ```powershell
 python tools/simulador_signalrgb.py
 ```
 
-## Gravar no chip
+## Flashing
 
-Use o [sinodude](https://github.com/carlossless/sinodude) com um Arduino Uno ou Nano
-rodando `sinodude-serial`. Troque `COM5` pela porta do seu Arduino.
+Use [sinodude](https://github.com/carlossless/sinodude) with an Arduino Uno or Nano
+running `sinodude-serial`. Replace `COM5` with the port of your Arduino.
 
-| Arduino | Chip |
+| Arduino | MCU |
 |---|---|
 | D2 | TDO |
 | D3 | TMS |
 | D4 | TDI |
 | D5 | TCK |
 | GND | GND |
-| 5V | VCC (com `sinodude-serial` compilado com `external-vcc`) |
+| 5V | VCC (with `sinodude-serial` built with `external-vcc`) |
 
-**Antes:** feche o SignalRGB, tire o cabo USB do teclado e guarde uma cópia do chip:
+**Before:** close SignalRGB, unplug the USB cable from the keyboard and keep a copy of
+the chip:
 
 ```powershell
-sinodude read -c sinodude-serial -p sh68f90a --port COM5 copia.hex
+sinodude read -c sinodude-serial -p sh68f90a --port COM5 backup.hex
 ```
 
-**Gravar** (apaga o chip inteiro):
+**Write** (erases the whole chip):
 
 ```powershell
 sinodude write -c sinodude-serial -p sh68f90a --port COM5 --customer_option "A4E063C00F000088" build_redragon-k552/redragon-k552_default_smk.hex
 ```
 
-**Depois:** leia o chip várias vezes e compare com o arquivo gravado. Desligue a
-alimentação e tire **todos** os fios do Arduino, inclusive o GND, antes de ligar o USB.
+**After:** read the chip several times and compare with the file you wrote. Turn off the
+power and remove **all** Arduino wires, including GND, before plugging in the USB cable.
 
-O leitor às vezes erra de 5 a 35 bytes, em lugares que mudam a cada leitura, e o `write`
-acusa erro de conferência. Se várias leituras saírem iguais ao arquivo, a gravação está
-certa.
+The reader sometimes gets 5 to 35 bytes wrong, in places that change on every read, and
+`write` then reports a verification error. If several reads match the file, the write is
+good.
 
-### O que as opções do chip significam
+### Meaning of the code options
 
-`A4E063C00F000088` vem do NuPhy Air60. Sem elas, o USB não é reconhecido pelo Windows.
+`A4E063C00F000088` comes from the NuPhy Air60. Without it, Windows does not detect the
+USB device.
 
-| Byte | Principais opções |
+| Byte | Main options |
 |---|---|
-| `A4` | P0.2 usado como pino comum |
-| `E0` | proteção contra tensão baixa ligada |
-| `63` | osciladores internos: 24 MHz e 128 kHz |
-| `C0` | watchdog ligado; modo ISP só por P6.3 e P6.4 |
-| `0F` | corrente máxima para os LEDs (380 mA no Port 6) |
-| `88` | tamanho das regiões de memória |
+| `A4` | P0.2 used as an IO pin |
+| `E0` | low voltage reset enabled |
+| `63` | internal oscillators: 24 MHz and 128 kHz |
+| `C0` | watchdog enabled; ISP mode only through P6.3 and P6.4 |
+| `0F` | maximum LED current (380 mA on Port 6) |
+| `88` | memory region sizes |
 
-## Defeitos conhecidos
+## Known issues
 
-- `delay_ms()` dura só cerca de 1 ms, qualquer que seja o valor pedido: `delay_us()` usa
-  os registradores R6 e R7, onde o compilador guarda a contagem. Não foi corrigido porque
-  a versão testada no teclado já era assim.
-- Logo após ligar, as cores do SignalRGB são ignoradas por uns 18 segundos.
+- `delay_ms()` lasts only about 1 ms, whatever value is requested: `delay_us()` uses
+  registers R6 and R7, where the compiler keeps the count. It was not fixed because the
+  version tested on the keyboard already behaved this way.
+- After power up, SignalRGB colors are ignored for about 18 seconds.

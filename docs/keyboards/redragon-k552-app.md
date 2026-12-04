@@ -1,165 +1,167 @@
-# Redragon K552: guia para o aplicativo
+# Redragon K552: app guide
 
-Este guia explica como um programa no PC (por exemplo, um app Tauri) conversa com o
-teclado para trocar teclas, cores, efeitos e macros.
+This guide explains how a program on the PC (a Tauri app, for example) talks to the
+keyboard to change keys, colors, effects and macros.
 
-Tudo aqui foi testado só no **emulador**, ainda não no teclado real.
+Everything here was tested only in the **emulator**, not on the real keyboard yet.
 
-## Como abrir o teclado
+## Opening the keyboard
 
-| Item | Valor |
+| Item | Value |
 |---|---|
 | VID / PID | `0x1209` / `0x5552` |
 | Usage page / usage | `0xFF55` / `0x01` |
-| Report id | `9`, nos dois sentidos |
-| Tamanho do pacote | 32 bytes, contando o report id |
+| Report id | `9`, in both directions |
+| Packet size | 32 bytes, including the report id |
 
-No Tauri (Rust), use o crate `hidapi`: liste os dispositivos, escolha o que tem esse VID,
-PID e usage page, e abra pelo `path()`. O Windows mostra o teclado como vários
-dispositivos HID. Só esse serve para os comandos.
+In Tauri (Rust), use the `hidapi` crate: list the devices, pick the one with this VID, PID
+and usage page, and open it by its `path()`. Windows shows the keyboard as several HID
+devices. Only this one accepts the commands.
 
-## Pedido e resposta
+## Request and reply
 
-O app manda um pedido e espera a resposta antes de mandar outro. Se mandar dois juntos,
-o segundo é ignorado. Use um tempo limite de **2 segundos** (gravar tudo leva ~0,1 s no
-emulador) e ignore respostas com `cmd` ou `seq` diferentes do pedido.
+The app sends one request and waits for the reply before sending the next one. If two are
+sent together, the second one is ignored. Use a **2 second** timeout (saving everything
+takes about 0.1 s in the emulator) and ignore replies whose `cmd` or `seq` do not match
+the request.
 
 ```
-pedido:   [9] [cmd] [seq] [argumentos ...]         completar com zeros ate 32 bytes
-resposta: [9] [cmd] [seq] [status] [28 bytes de dados]
+request: [9] [cmd] [seq] [arguments ...]          pad with zeros up to 32 bytes
+reply:   [9] [cmd] [seq] [status] [28 data bytes]
 ```
 
-- `seq`: número qualquer escolhido pelo app; volta igual na resposta.
-- `status`: `0` certo, `1` comando desconhecido, `2` argumento errado.
-- Números de 16 bits: byte baixo primeiro.
+- `seq`: any number chosen by the app; it comes back unchanged in the reply.
+- `status`: `0` ok, `1` unknown command, `2` bad argument.
+- 16-bit numbers: low byte first.
 
-## Comandos
+## Commands
 
-| cmd | Nome | Argumentos | Resposta |
+| cmd | Name | Arguments | Reply |
 |---|---|---|---|
-| 1 | INFO | nenhum | veja abaixo |
-| 2 | READ | região, posição (16 bits), tamanho (1 a 28) | os dados |
-| 3 | WRITE | região, posição (16 bits), tamanho (1 a 25), dados | só o status |
-| 4 | SAVE | máscara de regiões | só o status |
-| 5 | RESET | `0xA5`, máscara de regiões | só o status |
-| 6 | RESTART | letras `R` `S` `T` | nenhuma: o teclado reinicia |
+| 1 | INFO | none | see below |
+| 2 | READ | region, offset (16 bits), length (1 to 28) | the data |
+| 3 | WRITE | region, offset (16 bits), length (1 to 25), data | status only |
+| 4 | SAVE | region mask | status only |
+| 5 | RESET | `0xA5`, region mask | status only |
+| 6 | RESTART | letters `R` `S` `T` | none: the keyboard restarts |
 
-- **WRITE** vale na hora, mas some ao desligar. **SAVE** grava na memória permanente.
-- **SAVE gasta a memória.** Grave só quando a pessoa confirmar, nunca a cada clique.
-- **RESET** volta a região ao padrão e apaga o que estava gravado.
-- Máscara: bit 0 = região 0, bit 1 = região 1... (`15` = todas).
+- **WRITE** takes effect right away, but is lost at power off. **SAVE** stores it in
+  permanent memory.
+- **SAVE wears the memory.** Save only when the person confirms, never on every click.
+- **RESET** restores the region defaults and erases what was saved.
+- Mask: bit 0 = region 0, bit 1 = region 1... (`15` = all).
 
-Dados do INFO (posição dentro dos 28 bytes):
+INFO data (position inside the 28 bytes):
 
-| Posição | Conteúdo |
+| Position | Content |
 |---|---|
-| 0 | versão do protocolo (1) |
-| 1, 2 | versão do firmware (1, 0) |
-| 3, 4 | linhas (6), colunas (17) |
-| 5 | camadas (2) |
-| 6 | número de macros (16) |
-| 7 | número de efeitos (5) |
-| 8, 9 | tamanho da região 0 (10) |
-| 10, 11 | tamanho da região 1 (408) |
-| 12, 13 | tamanho da região 2 (306) |
-| 14, 15 | tamanho da região 3 (480) |
+| 0 | protocol version (1) |
+| 1, 2 | firmware version (1, 0) |
+| 3, 4 | rows (6), columns (17) |
+| 5 | layers (2) |
+| 6 | number of macros (16) |
+| 7 | number of effects (5) |
+| 8, 9 | size of region 0 (10) |
+| 10, 11 | size of region 1 (408) |
+| 12, 13 | size of region 2 (306) |
+| 14, 15 | size of region 3 (480) |
 
-O app deve conferir a versão do protocolo e usar os tamanhos do INFO.
+The app should check the protocol version and use the sizes from INFO.
 
-## Região 0: ajustes (10 bytes)
+## Region 0: settings (10 bytes)
 
-| Byte | Conteúdo |
+| Byte | Content |
 |---|---|
-| 0 | efeito: 0 radial, 1 horizontal, 2 vertical, 3 cor única, 4 uma cor por tecla |
-| 1 | brilho, 0 a 255 (o app deve usar no mínimo 31; abaixo disso fica quase tudo escuro) |
-| 2 | velocidade, 1 a 16 |
-| 3, 4, 5 | reservados (luz inferior; o K552 não usa) |
-| 6 | LEDs: 1 ligados, 0 apagados |
-| 7, 8, 9 | R, G, B do efeito "cor única" |
+| 0 | effect: 0 radial, 1 horizontal, 2 vertical, 3 solid color, 4 one color per key |
+| 1 | brightness, 0 to 255 (the app should use at least 31; below that it is almost dark) |
+| 2 | speed, 1 to 16 |
+| 3, 4, 5 | reserved (underglow; not used by the K552) |
+| 6 | LEDs: 1 on, 0 off |
+| 7, 8, 9 | R, G, B of the solid color effect |
 
-O teclado corrige efeito, velocidade e liga/desliga fora da faixa. Se a pessoa mexer pelas teclas Fn, o teclado
-grava sozinho uns 2 segundos depois.
+The keyboard corrects out-of-range effect, speed and on/off values. When the person uses
+the Fn keys, the keyboard saves by itself about 2 seconds later.
 
-## Região 1: teclas (408 bytes)
+## Region 1: keymap (408 bytes)
 
-Duas camadas: 0 = normal, 1 = com Fn. Cada tecla usa 2 bytes.
+Two layers: 0 = normal, 1 = with Fn. Each key uses 2 bytes.
 
 ```
-posicao = (camada * 6 * 17 + linha * 17 + coluna) * 2
+offset = (layer * 6 * 17 + row * 17 + column) * 2
 ```
 
-A tabela de linhas e colunas está em
+The row and column table is in
 `src/keyboards/redragon-k552/layouts/default/layout.c`.
 
-| Código | Significado |
+| Code | Meaning |
 |---|---|
-| `0x0000` | não faz nada |
-| `0x0001` | usa a tecla da camada de baixo |
-| `0x0004` a `0x00A4` | teclas comuns (os números padrão USB HID) |
-| `0x00A8` mudo, `0x00A9` volume +, `0x00AA` volume − | som |
-| `0x00AB` próxima, `0x00AC` anterior, `0x00AD` parar, `0x00AE` tocar/pausar, `0x00AF` player | mídia |
-| `0x00B1` e-mail, `0x00B2` calculadora, `0x00B3` explorador, `0x00B5` navegador | programas |
-| `0x00E0` a `0x00E7` | Ctrl, Shift, Alt, Win (esquerda e direita) |
-| `0x5221` | tecla Fn |
-| `0x7E44` / `0x7E45` | próximo efeito / efeito anterior |
-| `0x7E46` / `0x7E47` | mais / menos brilho |
-| `0x7E48` / `0x7E49` | mais / menos velocidade |
-| `0x7E4D` | liga ou apaga os LEDs |
-| `0x7E4E` | trava ou libera a tecla Windows |
-| `0x7E4F` | reinicia o teclado |
-| `0x7E50` a `0x7E5F` | macro 0 a macro 15 |
+| `0x0000` | does nothing |
+| `0x0001` | uses the key from the layer below |
+| `0x0004` to `0x00A4` | regular keys (standard USB HID numbers) |
+| `0x00A8` mute, `0x00A9` volume up, `0x00AA` volume down | sound |
+| `0x00AB` next, `0x00AC` previous, `0x00AD` stop, `0x00AE` play/pause, `0x00AF` player | media |
+| `0x00B1` e-mail, `0x00B2` calculator, `0x00B3` file explorer, `0x00B5` browser | programs |
+| `0x00E0` to `0x00E7` | Ctrl, Shift, Alt, Win (left and right) |
+| `0x5221` | Fn key |
+| `0x7E44` / `0x7E45` | next effect / previous effect |
+| `0x7E46` / `0x7E47` | more / less brightness |
+| `0x7E48` / `0x7E49` | faster / slower |
+| `0x7E4D` | LEDs on or off |
+| `0x7E4E` | lock or unlock the Windows key |
+| `0x7E4F` | restart the keyboard |
+| `0x7E50` to `0x7E5F` | macro 0 to macro 15 |
 
-Cuidado: o app deve sempre deixar uma tecla Fn no mapa. Se a pessoa se perder, basta
-ligar o cabo **segurando Backspace**: o teclado volta ao padrão de fábrica e apaga
-teclas, cores e macros gravadas.
+The app should always leave one Fn key in the keymap. If the person gets stuck, plugging
+in the cable **while holding Backspace** restores the factory defaults and erases the
+saved settings, keys, colors and macros.
 
-## Região 2: uma cor por tecla (306 bytes)
+## Region 2: one color per key (306 bytes)
 
 ```
-posicao = (linha * 17 + coluna) * 3      bytes: R, G, B
+offset = (row * 17 + column) * 3      bytes: R, G, B
 ```
 
-As cores aparecem quando o efeito é o 4. Para mudar um LED, escreva 3 bytes.
+The colors show when the effect is 4. To change one LED, write 3 bytes.
 
-## Região 3: macros (480 bytes para as 16 juntas)
+## Region 3: macros (480 bytes for all 16)
 
-Cada passo tem 2 bytes. Um `0` sozinho encerra a macro. A macro 1 começa logo depois
-do `0` da macro 0, e assim por diante. Uma macro vazia é só um `0`.
+Each step takes 2 bytes. A single `0` ends the macro. Macro 1 starts right after the `0`
+of macro 0, and so on. An empty macro is just a `0`.
 
-| Passo | Significado |
+| Step | Meaning |
 |---|---|
-| `1, tecla` | aperta e segura |
-| `2, tecla` | solta |
-| `3, tecla` | aperta e solta |
-| `4, n` | espera n x 10 ms (aproximado) |
+| `1, key` | press and hold |
+| `2, key` | release |
+| `3, key` | press and release |
+| `4, n` | wait n x 10 ms (approximate) |
 
-`tecla` é um código comum (`0x04` a `0xA4`) ou um modificador (`0xE0` a `0xE7`).
-No máximo 8 teclas seguradas ao mesmo tempo. O que sobrar apertado é solto no fim.
+`key` is a regular code (`0x04` to `0xA4`) or a modifier (`0xE0` to `0xE7`). At most 8 keys
+can be held at once. Anything still held is released at the end.
 
-Exemplo, macro 0 = Ctrl+C e macro 1 = "oi":
+Example, macro 0 = Ctrl+C and macro 1 = "oi":
 
 ```
 01 E0  03 06  02 E0  00      macro 0
 03 12  03 0C  00             macro 1
 ```
 
-Ao trocar macros, escreva a região inteira e só depois mande o SAVE.
+When changing macros, write the whole region and only then send SAVE.
 
-## Cores ao vivo (como o SignalRGB)
+## Live colors (as SignalRGB does)
 
-O report `8` manda o teclado inteiro de uma vez: 306 bytes depois do id. Para cada linha
-vêm 17 verdes, 17 vermelhos e 17 azuis, **nessa ordem**. O limite é de uns 12 quadros por
-segundo. Depois de ~4 segundos sem quadros, o teclado volta ao efeito dele. Nos primeiros
-~18 segundos após ligar, os quadros são ignorados.
+Report `8` sends the whole keyboard at once: 306 bytes after the id. Each row has 17
+greens, 17 reds and 17 blues, **in that order**. The limit is about 12 frames per second.
+After about 4 seconds without frames, the keyboard returns to its own effect. For about
+18 seconds after power up, frames are ignored.
 
-No Windows esse report aparece como outro dispositivo HID do mesmo teclado: usage page
-`0xFF00`, usage `0x02`. O app e o SignalRGB não devem mandar cores ao mesmo tempo.
+On Windows this report appears as another HID device of the same keyboard: usage page
+`0xFF00`, usage `0x02`. The app and SignalRGB should not send colors at the same time.
 
-## Onde está no código
+## Where it is in the code
 
-| Arquivo | O que tem |
+| File | Content |
 |---|---|
-| `src/keyboards/redragon-k552/app.c`, `app.h` | comandos, regiões e macros |
-| `src/keyboards/redragon-k552/kbdef.h` | códigos próprios (novos só no fim da lista) |
-| `src/platform/sh68f90a/flash.c`, `flash.h` | gravação permanente |
-| `src/keyboards/redragon-k552/layouts/default/indicators.c` | efeitos de luz |
+| `src/keyboards/redragon-k552/app.c`, `app.h` | commands, regions and macros |
+| `src/keyboards/redragon-k552/kbdef.h` | custom codes (add new ones only at the end) |
+| `src/platform/sh68f90a/flash.c`, `flash.h` | permanent storage |
+| `src/keyboards/redragon-k552/layouts/default/indicators.c` | light effects |
